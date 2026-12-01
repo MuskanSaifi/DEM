@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Hostinger kills Turbopack production builds at the 15-minute limit
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
   // Next 16 Turbopack FS cache compaction OOMs this machine
   experimental: {
     turbopackFileSystemCacheForDev: false,
