@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 
 function formatDisplayDate(dateStr) {
   if (!dateStr) return "—";
@@ -41,8 +41,127 @@ function SourceBadge({ source }) {
 
 function addedByLabel(lead) {
   if (lead?.createdBy?.fullname) return lead.createdBy.fullname;
-  if (lead?.source === "bulk_import") return "Admin";
+  if (lead?.source === "bulk_import") return "Admin · Sheet";
   return "Admin";
+}
+
+function addedByKey(lead) {
+  if (lead?.createdBy?._id) return String(lead.createdBy._id);
+  if (lead?.source === "bulk_import") return "admin-sheet";
+  return "admin";
+}
+
+function HeaderCheck({ allSelected, someSelected, onToggle, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.indeterminate = someSelected && !allSelected;
+    }
+  }, [someSelected, allSelected]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      checked={allSelected}
+      disabled={disabled}
+      onChange={onToggle}
+      className="rounded"
+    />
+  );
+}
+
+function BulkSelectBar({ selectableLeads, selectedLeadIds, onSelectIds }) {
+  const [customN, setCustomN] = useState("");
+  const total = selectableLeads.length;
+  const selectedCount = selectedLeadIds.length;
+
+  const selectCount = (n) => {
+    const count = Math.min(Math.max(0, Number(n) || 0), total);
+    onSelectIds(selectableLeads.slice(0, count).map((l) => l._id));
+  };
+
+  const applyCustom = () => {
+    const n = parseInt(String(customN).replace(/,/g, "").trim(), 10);
+    if (!Number.isFinite(n) || n < 1) return;
+    selectCount(n);
+  };
+
+  const isPresetActive = (n) => selectedCount === n && n > 0;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+        Quick select
+      </span>
+      {[50, 100, 500].map((n) => (
+        <button
+          key={n}
+          type="button"
+          disabled={total === 0}
+          onClick={() => selectCount(n)}
+          className={`px-3 py-2 text-sm font-semibold rounded-lg border disabled:opacity-50 ${
+            isPresetActive(n)
+              ? "bg-cyan-600 text-white border-cyan-600"
+              : "bg-white border-gray-300 hover:bg-cyan-50 hover:border-cyan-400"
+          }`}
+        >
+          {n}
+        </button>
+      ))}
+      <div className="flex items-center gap-1">
+        <input
+          type="number"
+          min="1"
+          inputMode="numeric"
+          placeholder="Custom"
+          value={customN}
+          disabled={total === 0}
+          onChange={(e) => setCustomN(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              applyCustom();
+            }
+          }}
+          className="sales-input-focus w-[92px] border border-gray-300 rounded-lg px-2 py-2 text-sm"
+          aria-label="Custom lead count"
+        />
+        <button
+          type="button"
+          disabled={total === 0 || !String(customN).trim()}
+          onClick={applyCustom}
+          className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+        >
+          Select
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => selectCount(total)}
+        disabled={total === 0}
+        className={`px-3 py-2 text-sm font-medium rounded-lg border disabled:opacity-50 ${
+          selectedCount === total && total > 0
+            ? "bg-cyan-600 text-white border-cyan-600"
+            : "bg-white border-gray-300 hover:bg-gray-50"
+        }`}
+      >
+        All ({total})
+      </button>
+      <button
+        type="button"
+        onClick={() => onSelectIds([])}
+        disabled={selectedCount === 0}
+        className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+      >
+        Clear
+      </button>
+      {selectedCount > 0 && (
+        <span className="text-xs font-medium text-amber-800">
+          {selectedCount} of {total} selected
+        </span>
+      )}
+    </div>
+  );
 }
 
 function AssignBar({
@@ -194,6 +313,7 @@ export default function ImportDataHistory({
   const [assigning, setAssigning] = useState(false);
   const [error, setError] = useState("");
   const [tableSearch, setTableSearch] = useState("");
+  const [addedByFilter, setAddedByFilter] = useState("");
 
   const token =
     typeof window !== "undefined"
@@ -330,6 +450,7 @@ export default function ImportDataHistory({
     setSelectedLeadIds([]);
     setListEmployeeSearch("");
     setTableSearch("");
+    setAddedByFilter("");
     setAssignTo("");
     setEmployeeSearch("");
     setError("");
@@ -373,10 +494,27 @@ export default function ImportDataHistory({
 
   const visibleLeads = tab === "unassigned" ? unassignedLeads : leads;
 
+  const addedByOptions = useMemo(() => {
+    const map = new Map();
+    for (const lead of unassignedLeads) {
+      const id = addedByKey(lead);
+      const rec = map.get(id) || { id, name: addedByLabel(lead), count: 0 };
+      rec.count += 1;
+      map.set(id, rec);
+    }
+    return [...map.values()].sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+    );
+  }, [unassignedLeads]);
+
   const filteredLeads = useMemo(() => {
+    let list = visibleLeads;
+    if (tab === "unassigned" && addedByFilter) {
+      list = list.filter((l) => addedByKey(l) === addedByFilter);
+    }
     const q = tableSearch.trim().toLowerCase();
-    if (!q) return visibleLeads;
-    return visibleLeads.filter(
+    if (!q) return list;
+    return list.filter(
       (l) =>
         (l.clientName || "").toLowerCase().includes(q) ||
         (l.companyName || "").toLowerCase().includes(q) ||
@@ -386,7 +524,7 @@ export default function ImportDataHistory({
         (l.product || "").toLowerCase().includes(q) ||
         addedByLabel(l).toLowerCase().includes(q)
     );
-  }, [visibleLeads, tableSearch]);
+  }, [visibleLeads, tableSearch, tab, addedByFilter]);
 
   const selectableLeads = useMemo(
     () => filteredLeads.filter((l) => !l.assignedTo),
@@ -451,6 +589,7 @@ export default function ImportDataHistory({
     setRange(nextRange);
     setSelectedLeadIds([]);
     setTableSearch("");
+    setAddedByFilter("");
     if (nextRange !== "custom") {
       setCustomFrom("");
       setCustomTo("");
@@ -476,7 +615,7 @@ export default function ImportDataHistory({
                 New Data
               </h2>
               <p className="text-sm text-gray-500 mt-0.5">
-                Unassigned new leads — admin ya sales team ne jo add kiye, yahan se assign karein
+                Added by = jisne lead add ki, lekin khud ko assign nahi ki. Yahan se salesperson ko assign karein.
               </p>
             </div>
             <button
@@ -567,7 +706,7 @@ export default function ImportDataHistory({
                   className={`flex flex-col justify-center min-w-[240px] px-4 py-2 rounded-2xl border-2 ${
                     range === "custom"
                       ? "bg-cyan-50 border-cyan-600"
-                      : "bg-white border-gray-200"
+                      : "bg-white border-gray-200" 
                   }`}
                 >
                   <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-1">
@@ -608,6 +747,7 @@ export default function ImportDataHistory({
                   type="button"
                   onClick={() => {
                     setSourceFilter("");
+                    setAddedByFilter("");
                     setSelectedLeadIds([]);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
@@ -615,13 +755,14 @@ export default function ImportDataHistory({
                       ? "bg-gray-800 text-white border-gray-800"
                       : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
                   }`}
-                >
+                > 
                   All ({(counts.sheet || 0) + (counts.single || 0)})
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setSourceFilter("bulk_import");
+                    setAddedByFilter("");
                     setSelectedLeadIds([]);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
@@ -636,6 +777,7 @@ export default function ImportDataHistory({
                   type="button"
                   onClick={() => {
                     setSourceFilter("manual");
+                    setAddedByFilter("");
                     setSelectedLeadIds([]);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
@@ -652,6 +794,44 @@ export default function ImportDataHistory({
                   </span>
                 )}
               </div>
+              {addedByOptions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 max-h-24 overflow-y-auto">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
+                    Added by
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddedByFilter("");
+                      setSelectedLeadIds([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      addedByFilter === ""
+                        ? "bg-violet-700 text-white border-violet-700"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-violet-300"
+                    }`}
+                  >
+                    All ({unassignedLeads.length})
+                  </button>
+                  {addedByOptions.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setAddedByFilter(opt.id);
+                        setSelectedLeadIds([]);
+                      }}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                        addedByFilter === opt.id
+                          ? "bg-violet-600 text-white border-violet-600"
+                          : "bg-violet-50 text-violet-800 border-violet-200 hover:border-violet-400"
+                      }`}
+                    >
+                      {opt.name} ({opt.count})
+                    </button>
+                  ))}
+                </div>
+              )}
               <p className="text-sm text-gray-600">
                 Showing{" "}
                 <span className="font-bold text-gray-900">{filteredLeads.length}</span>
@@ -665,34 +845,29 @@ export default function ImportDataHistory({
                   <> · {formatDisplayDate(customFrom)} to {formatDisplayDate(customTo)}</>
                 )}
                 {range === "all" && " · all unassigned"}
-                . Assign ke baad yeh list se hat jayengi.
+                {addedByFilter && (
+                  <>
+                    {" · added by "}
+                    {addedByOptions.find((o) => o.id === addedByFilter)?.name || "selected"}
+                  </>
+                )}
+                . 50 / 100 / 500 / custom select karke assign karein — list se hat jayengi.
               </p>
             </div>
 
-            <div className="px-6 py-3 border-y bg-gray-50/50 flex flex-wrap items-center gap-3 flex-shrink-0">
+            <div className="px-6 py-3 border-y bg-gray-50/50 flex flex-col gap-3 flex-shrink-0">
               <input
                 type="text"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Search client, company, mobile, product, added by…"
-                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]"
+                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-2 text-sm w-full"
               />
-              <button
-                type="button"
-                onClick={() => setSelectedLeadIds(selectableLeads.map((l) => l._id))}
-                disabled={selectableLeads.length === 0}
-                className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-              >
-                Select All ({selectableLeads.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLeadIds([])}
-                disabled={selectedLeadIds.length === 0}
-                className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-              >
-                Clear
-              </button>
+              <BulkSelectBar
+                selectableLeads={selectableLeads}
+                selectedLeadIds={selectedLeadIds}
+                onSelectIds={setSelectedLeadIds}
+              />
             </div>
 
             <div className="flex-1 overflow-auto">
@@ -724,28 +899,36 @@ export default function ImportDataHistory({
                   <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-4 py-3 w-10">
-                        <input
-                          type="checkbox"
-                          checked={
+                        <HeaderCheck
+                          allSelected={
                             selectableLeads.length > 0 &&
                             selectedLeadIds.length === selectableLeads.length
                           }
-                          onChange={(e) => {
+                          someSelected={
+                            selectedLeadIds.length > 0 &&
+                            selectedLeadIds.length < selectableLeads.length
+                          }
+                          disabled={selectableLeads.length === 0}
+                          onToggle={(e) => {
                             if (e.target.checked) {
                               setSelectedLeadIds(selectableLeads.map((l) => l._id));
                             } else {
                               setSelectedLeadIds([]);
                             }
                           }}
-                          className="rounded"
                         />
-                      </th>
+                      </th> 
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Client</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Company</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Mobile</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Source</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Added by</th>
+                      <th
+                        className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase"
+                        title="Jisne lead add ki — abhi unassigned hai, khud ko assign nahi ki"
+                      >
+                        Added by
+                      </th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Added on</th>
                     </tr>
                   </thead>
@@ -1006,30 +1189,19 @@ export default function ImportDataHistory({
                 <span className="font-bold">{leads.length}</span> leads {employeeName} ke liye
               </div>
             </div>
-            <div className="px-6 py-3 border-b bg-gray-50/50 flex flex-wrap items-center gap-3 flex-shrink-0">
+            <div className="px-6 py-3 border-b bg-gray-50/50 flex flex-col gap-3 flex-shrink-0">
               <input
                 type="text"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Search client, company, mobile, product…"
-                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-2 text-sm flex-1 min-w-[200px]"
+                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-2 text-sm w-full"
               />
-              <button
-                type="button"
-                onClick={() => setSelectedLeadIds(selectableLeads.map((l) => l._id))}
-                disabled={selectableLeads.length === 0}
-                className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-              >
-                Select All Unassigned ({selectableLeads.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedLeadIds([])}
-                disabled={selectedLeadIds.length === 0}
-                className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-              >
-                Clear Selection
-              </button>
+              <BulkSelectBar
+                selectableLeads={selectableLeads}
+                selectedLeadIds={selectedLeadIds}
+                onSelectIds={setSelectedLeadIds}
+              />
             </div>
 
             <div className="flex-1 overflow-auto">
@@ -1042,20 +1214,23 @@ export default function ImportDataHistory({
                   <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-4 py-3 w-10">
-                        <input
-                          type="checkbox"
-                          checked={
-                            filteredLeads.length > 0 &&
-                            selectedLeadIds.length === filteredLeads.length
+                        <HeaderCheck
+                          allSelected={
+                            selectableLeads.length > 0 &&
+                            selectedLeadIds.length === selectableLeads.length
                           }
-                          onChange={(e) => {
+                          someSelected={
+                            selectedLeadIds.length > 0 &&
+                            selectedLeadIds.length < selectableLeads.length
+                          }
+                          disabled={selectableLeads.length === 0}
+                          onToggle={(e) => {
                             if (e.target.checked) {
-                              setSelectedLeadIds(filteredLeads.map((l) => l._id));
+                              setSelectedLeadIds(selectableLeads.map((l) => l._id));
                             } else {
                               setSelectedLeadIds([]);
                             }
                           }}
-                          className="rounded"
                         />
                       </th>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Client</th>
@@ -1077,8 +1252,10 @@ export default function ImportDataHistory({
                         <td className="px-4 py-2.5">
                           <input
                             type="checkbox"
+                            disabled={!!lead.assignedTo}
                             checked={selectedLeadIds.includes(lead._id)}
                             onChange={(e) => {
+                              if (lead.assignedTo) return;
                               if (e.target.checked) {
                                 setSelectedLeadIds((prev) => [...prev, lead._id]);
                               } else {
@@ -1087,7 +1264,7 @@ export default function ImportDataHistory({
                                 );
                               }
                             }}
-                            className="rounded"
+                            className="rounded disabled:opacity-40"
                           />
                         </td>
                         <td className="px-4 py-2.5 text-sm font-medium text-gray-900">{lead.clientName}</td>
