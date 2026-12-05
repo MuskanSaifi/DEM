@@ -150,6 +150,9 @@ const connectdb = async () => {
     }
 
     cached.conn = await cached.promise;
+    await repairMetaSheetIndex().catch((err) => {
+      console.warn("metaSheetRowKey index repair skipped:", err.message);
+    });
     return cached.conn;
   } catch (error) {
     cached.promise = null; // Reset promise on error
@@ -158,5 +161,16 @@ const connectdb = async () => {
     throw error;
   }
 };
+
+async function repairMetaSheetIndex() {
+  if (cached.metaSheetIndexRepaired) return;
+  const col = mongoose.connection.collection("salesleads");
+  const indexes = await col.indexes();
+  const bad = indexes.find((i) => i.name === "metaSheetRowKey_1");
+  if (bad) {
+    await col.dropIndex("metaSheetRowKey_1");
+  }
+  cached.metaSheetIndexRepaired = true;
+}
 
 export default connectdb;

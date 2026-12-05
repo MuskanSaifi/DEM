@@ -177,6 +177,18 @@ export async function POST(req) {
     );
   } catch (error) {
     console.error("Add Lead Error:", error);
+    if (error?.code === 11000) {
+      return NextResponse.json(
+        { success: false, message: "This lead already exists (duplicate mobile or record)." },
+        { status: 400 }
+      );
+    }
+    if (error?.name === "ValidationError") {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: 400 }
+      );
+    }
     return NextResponse.json(
       { success: false, message: "Internal server error" },
       { status: 500 }

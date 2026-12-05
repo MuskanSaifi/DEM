@@ -111,7 +111,6 @@ const salesLeadSchema = new mongoose.Schema(
     },
     metaSheetRowKey: {
       type: String,
-      default: null,
     },
     sheetDate: {
       type: Date,
@@ -173,7 +172,11 @@ salesLeadSchema.index({ source: 1, importedAt: -1 });
 salesLeadSchema.index({ importBatchId: 1 });
 salesLeadSchema.index(
   { metaSheetRowKey: 1 },
-  { unique: true, sparse: true }
+  {
+    unique: true,
+    name: "metaSheetRowKey_partial_unique",
+    partialFilterExpression: { metaSheetRowKey: { $type: "string", $gt: "" } },
+  }
 );
 
 // Avoid using cached model with stale schema (e.g. after adding new enum values)
