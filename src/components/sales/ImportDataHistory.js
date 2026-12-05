@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import MetaAdsBadge from "@/components/sales/MetaAdsBadge";
 
 function formatDisplayDate(dateStr) {
   if (!dateStr) return "—";
@@ -25,6 +26,13 @@ function formatDateTime(value) {
 }
 
 function SourceBadge({ source }) {
+  if (source === "meta_sheet") {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">
+        Meta Sheet
+      </span>
+    );
+  }
   if (source === "bulk_import") {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
@@ -40,12 +48,14 @@ function SourceBadge({ source }) {
 }
 
 function addedByLabel(lead) {
+  if (lead?.source === "meta_sheet") return "Meta Ads";
   if (lead?.createdBy?.fullname) return lead.createdBy.fullname;
   if (lead?.source === "bulk_import") return "Admin · Sheet";
   return "Admin";
 }
 
 function addedByKey(lead) {
+  if (lead?.source === "meta_sheet") return "meta-sheet";
   if (lead?.createdBy?._id) return String(lead.createdBy._id);
   if (lead?.source === "bulk_import") return "admin-sheet";
   return "admin";
@@ -291,6 +301,8 @@ export default function ImportDataHistory({
     sheetAll: 0,
     sheet: 0,
     single: 0,
+    metaAll: 0,
+    meta: 0,
     filtered: 0,
   });
   const [unassignedLeads, setUnassignedLeads] = useState([]);
@@ -346,6 +358,8 @@ export default function ImportDataHistory({
             sheetAll: 0,
             sheet: 0,
             single: 0,
+            metaAll: 0,
+            meta: 0,
             filtered: 0,
           }
         );
@@ -522,6 +536,9 @@ export default function ImportDataHistory({
         (l.email || "").toLowerCase().includes(q) ||
         (l.state || "").toLowerCase().includes(q) ||
         (l.product || "").toLowerCase().includes(q) ||
+        (l.platform || "").toLowerCase().includes(q) ||
+        (l.address || "").toLowerCase().includes(q) ||
+        (l.sheetFeedback || "").toLowerCase().includes(q) ||
         addedByLabel(l).toLowerCase().includes(q)
     );
   }, [visibleLeads, tableSearch, tab, addedByFilter]);
@@ -756,7 +773,7 @@ export default function ImportDataHistory({
                       : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
                   }`}
                 > 
-                  All ({(counts.sheet || 0) + (counts.single || 0)})
+                  All ({(counts.sheet || 0) + (counts.single || 0) + (counts.meta || 0)})
                 </button>
                 <button
                   type="button"
@@ -776,6 +793,21 @@ export default function ImportDataHistory({
                 <button
                   type="button"
                   onClick={() => {
+                    setSourceFilter("meta_sheet");
+                    setAddedByFilter("");
+                    setSelectedLeadIds([]);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    sourceFilter === "meta_sheet"
+                      ? "bg-fuchsia-600 text-white border-fuchsia-600"
+                      : "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200 hover:border-fuchsia-400"
+                  }`}
+                >
+                  Meta Sheet ({counts.meta || 0})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setSourceFilter("manual");
                     setAddedByFilter("");
                     setSelectedLeadIds([]);
@@ -788,6 +820,11 @@ export default function ImportDataHistory({
                 >
                   Single ({counts.single || 0})
                 </button>
+                {(counts.metaAll || 0) > 0 && sourceFilter !== "meta_sheet" && (
+                  <span className="text-xs text-fuchsia-700">
+                    {counts.metaAll} unassigned Meta Ads lead{counts.metaAll === 1 ? "" : "s"} total
+                  </span>
+                )}
                 {(counts.sheetAll || 0) > 0 && sourceFilter !== "bulk_import" && (
                   <span className="text-xs text-emerald-700">
                     {counts.sheetAll} unassigned sheet lead{counts.sheetAll === 1 ? "" : "s"} total
@@ -837,6 +874,7 @@ export default function ImportDataHistory({
                 <span className="font-bold text-gray-900">{filteredLeads.length}</span>
                 {" "}unassigned lead{filteredLeads.length === 1 ? "" : "s"}
                 {sourceFilter === "bulk_import" && " from admin sheet import"}
+                {sourceFilter === "meta_sheet" && " from Meta Ads Google Sheet"}
                 {sourceFilter === "manual" && " added one-by-one"}
                 {range === "today" && " · today"}
                 {range === "3days" && " · last 3 days"}
@@ -881,17 +919,25 @@ export default function ImportDataHistory({
               ) : filteredLeads.length === 0 ? (
                 <div className="text-center py-16">
                   <span className="text-5xl block mb-3">
-                    {sourceFilter === "bulk_import" ? "📄" : "✨"}
+                    {sourceFilter === "meta_sheet"
+                      ? "📣"
+                      : sourceFilter === "bulk_import"
+                        ? "📄"
+                        : "✨"}
                   </span>
                   <p className="text-gray-600 font-medium">
-                    {sourceFilter === "bulk_import"
-                      ? "Is period mein koi unassigned sheet import nahi hai"
-                      : "Is period mein koi unassigned new lead nahi hai"}
+                    {sourceFilter === "meta_sheet"
+                      ? "Is period mein koi unassigned Meta Sheet lead nahi hai"
+                      : sourceFilter === "bulk_import"
+                        ? "Is period mein koi unassigned sheet import nahi hai"
+                        : "Is period mein koi unassigned new lead nahi hai"}
                   </p>
                   <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
-                    {sourceFilter === "bulk_import"
-                      ? "Bulk Import mein Assign to Employee Unassigned chhod kar sheet upload karein — woh yahan Sheet Import ki tarah dikhengi."
-                      : "Today / Last 3 days / Last week / Calendar se dusra filter try karein"}
+                    {sourceFilter === "meta_sheet"
+                      ? "Google Advert sheet Apps Script se sync hone ke baad Meta Ads leads yahan aayengi."
+                      : sourceFilter === "bulk_import"
+                        ? "Bulk Import mein Assign to Employee Unassigned chhod kar sheet upload karein — woh yahan Sheet Import ki tarah dikhengi."
+                        : "Today / Last 3 days / Last week / Calendar se dusra filter try karein"}
                   </p>
                 </div>
               ) : (
@@ -939,9 +985,11 @@ export default function ImportDataHistory({
                         className={`hover:bg-gray-50 ${
                           selectedLeadIds.includes(lead._id)
                             ? "bg-indigo-50/40"
-                            : lead.source === "bulk_import"
-                              ? "bg-emerald-50/50"
-                              : ""
+                            : lead.source === "meta_sheet"
+                              ? "bg-fuchsia-50"
+                              : lead.source === "bulk_import"
+                                ? "bg-emerald-50/50"
+                                : ""
                         }`}
                       >
                         <td className="px-4 py-2.5">
@@ -961,7 +1009,15 @@ export default function ImportDataHistory({
                           />
                         </td>
                         <td className="px-4 py-2.5 text-sm font-medium text-gray-900">
-                          {lead.clientName}
+                          <div className="flex flex-col gap-1">
+                            <span>{lead.clientName}</span>
+                            <MetaAdsBadge lead={lead} />
+                            {lead.sheetFeedback ? (
+                              <span className="text-[11px] font-normal text-fuchsia-800">
+                                Feedback: {lead.sheetFeedback}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="px-4 py-2.5 text-sm text-gray-600">
                           {lead.companyName || "—"}
@@ -971,12 +1027,26 @@ export default function ImportDataHistory({
                         </td>
                         <td className="px-4 py-2.5 text-sm text-gray-600">
                           {lead.product || "—"}
+                          {lead.address ? (
+                            <div className="text-[11px] text-gray-400 mt-0.5">{lead.address}</div>
+                          ) : null}
                         </td>
                         <td className="px-4 py-2.5 text-sm">
-                          <SourceBadge source={lead.source} />
+                          <div className="flex flex-col gap-1 items-start">
+                            <SourceBadge source={lead.source} />
+                            {lead.platform ? (
+                              <span className="text-[11px] text-fuchsia-700 font-medium">
+                                {lead.platform}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="px-4 py-2.5 text-sm">
-                          {lead.source === "bulk_import" && !lead.createdBy?.fullname ? (
+                          {lead.source === "meta_sheet" ? (
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">
+                              Meta Ads
+                            </span>
+                          ) : lead.source === "bulk_import" && !lead.createdBy?.fullname ? (
                             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-white">
                               Admin · Sheet
                             </span>

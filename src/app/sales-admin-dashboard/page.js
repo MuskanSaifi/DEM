@@ -14,6 +14,7 @@ import {
   formatSalesLeadStatus,
 } from "@/lib/salesLeadStatus";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
+import MetaAdsBadge from "@/components/sales/MetaAdsBadge";
 
 import "@/components/styles/sales-dashboards.css";
 
@@ -1773,7 +1774,11 @@ export default function SalesAdminDashboard() {
                       <tr
                         key={lead._id}
                         className={`sales-table-row-hover transition ${
-                          index % 2 === 0 ? "bg-white" : "bg-gray-50/60"
+                          lead.source === "meta_sheet"
+                            ? "bg-fuchsia-50"
+                            : index % 2 === 0
+                              ? "bg-white"
+                              : "bg-gray-50/60"
                         }`}
                       >
                     <td className="px-6 py-4">
@@ -1793,7 +1798,10 @@ export default function SalesAdminDashboard() {
                       />
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {lead.clientName}
+                      <div className="flex flex-col gap-1">
+                        <span>{lead.clientName}</span>
+                        <MetaAdsBadge lead={lead} />
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {lead.companyName || "-"}
@@ -1801,7 +1809,14 @@ export default function SalesAdminDashboard() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {lead.mobile}
                     </td>
-                    <td className="px-6 py-4">{lead.product}</td>
+                    <td className="px-6 py-4">
+                      {lead.product}
+                      {lead.source === "meta_sheet" && lead.platform ? (
+                        <div className="text-[11px] text-fuchsia-700 font-medium">
+                          {lead.platform}
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{lead.gst || "-"}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                           {lead.assignedTo ? (
@@ -1969,6 +1984,7 @@ export default function SalesAdminDashboard() {
                             <p className="font-semibold text-gray-900">
                               {lead.clientName}
                             </p>
+                            <MetaAdsBadge lead={lead} />
                           </div>
                           <p className="text-xs text-gray-500">
                             {lead.companyName || "-"}

@@ -12,6 +12,7 @@ import {
 } from "@/lib/salesLeadStatus";
 import "@/components/styles/sales-dashboards.css";
 import { FiSearch, FiMessageCircle, FiLogOut} from "react-icons/fi";
+import MetaAdsBadge from "@/components/sales/MetaAdsBadge";
 
 function formatLocalYMD(d = new Date()) {
   const y = d.getFullYear();
@@ -47,6 +48,13 @@ function isFreshLead(lead) {
 
 /** Admin-assigned vs employee self-import / self-added. */
 function getLeadOrigin(lead) {
+  if (lead.source === "meta_sheet") {
+    return {
+      label: "Meta Ads",
+      title: "This lead came from Meta / ads Google Sheet",
+      className: "bg-fuchsia-600 text-white",
+    };
+  }
   if (lead.assignedBy) {
     const adminName =
       typeof lead.assignedBy === "object" && lead.assignedBy?.fullname
@@ -194,8 +202,18 @@ function EmployeeLeadsTable({
               {leads.map((lead) => {
                 const origin = getLeadOrigin(lead);
                 return (
-                  <tr key={lead._id} className="sales-table-row-hover transition">
-                    <td className="px-6 py-4 whitespace-nowrap">{lead.clientName}</td>
+                  <tr
+                    key={lead._id}
+                    className={`sales-table-row-hover transition ${
+                      lead.source === "meta_sheet" ? "bg-fuchsia-50" : ""
+                    }`}
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex flex-col gap-1">
+                        <span>{lead.clientName}</span>
+                        <MetaAdsBadge lead={lead} />
+                      </div>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap align-top">
                       <input
                         type="text"
@@ -1274,7 +1292,10 @@ useEffect(() => {
               className="border-t hover:bg-gray-50 transition"
             >
               <td className="px-6 py-4 font-medium text-gray-800">
-                {lead.clientName}
+                <div className="flex flex-col gap-1">
+                  <span>{lead.clientName}</span>
+                  <MetaAdsBadge lead={lead} />
+                </div>
               </td>
               <td className="px-6 py-4">{lead.companyName}</td>
               <td className="px-6 py-4">{lead.mobile}</td>

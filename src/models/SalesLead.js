@@ -86,8 +86,36 @@ const salesLeadSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["manual", "bulk_import"],
+      enum: ["manual", "bulk_import", "meta_sheet"],
       default: "manual",
+    },
+    platform: {
+      type: String,
+      default: "",
+    },
+    address: {
+      type: String,
+      default: "",
+    },
+    sheetRemarks: {
+      type: String,
+      default: "",
+    },
+    sheetFeedback: {
+      type: String,
+      default: "",
+    },
+    sheetTab: {
+      type: String,
+      default: "",
+    },
+    metaSheetRowKey: {
+      type: String,
+      default: null,
+    },
+    sheetDate: {
+      type: Date,
+      default: null,
     },
     importBatchId: {
       type: String,
@@ -143,6 +171,10 @@ salesLeadSchema.index({
 });
 salesLeadSchema.index({ source: 1, importedAt: -1 });
 salesLeadSchema.index({ importBatchId: 1 });
+salesLeadSchema.index(
+  { metaSheetRowKey: 1 },
+  { unique: true, sparse: true }
+);
 
 // Avoid using cached model with stale schema (e.g. after adding new enum values)
 if (mongoose.models.SalesLead) delete mongoose.models.SalesLead;

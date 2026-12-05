@@ -65,7 +65,7 @@ function unassignedQuery({ from, to, source } = {}) {
     });
   }
 
-  if (source === "bulk_import" || source === "manual") {
+  if (source === "bulk_import" || source === "manual" || source === "meta_sheet") {
     clauses.push({ source });
   }
 
@@ -79,7 +79,7 @@ async function getUnassignedNewLeads({ range, from, to, source }) {
   const lastWeek = { from: shiftIstYmd(today, -6), to: today };
   const date = { from: resolved.from, to: resolved.to };
 
-  const [all, todayCount, last3Count, lastWeekCount, sheetAll, sheetInRange, singleInRange, leads] =
+  const [all, todayCount, last3Count, lastWeekCount, sheetAll, sheetInRange, singleInRange, metaAll, metaInRange, leads] =
     await Promise.all([
       SalesLead.countDocuments(unassignedQuery()),
       SalesLead.countDocuments(unassignedQuery({ from: today, to: today })),
@@ -88,6 +88,8 @@ async function getUnassignedNewLeads({ range, from, to, source }) {
       SalesLead.countDocuments(unassignedQuery({ source: "bulk_import" })),
       SalesLead.countDocuments(unassignedQuery({ ...date, source: "bulk_import" })),
       SalesLead.countDocuments(unassignedQuery({ ...date, source: "manual" })),
+      SalesLead.countDocuments(unassignedQuery({ source: "meta_sheet" })),
+      SalesLead.countDocuments(unassignedQuery({ ...date, source: "meta_sheet" })),
       SalesLead.find(unassignedQuery({ ...date, source }))
         .populate("createdBy", "fullname email")
         .sort({ importedAt: -1, createdAt: -1 })
@@ -110,6 +112,8 @@ async function getUnassignedNewLeads({ range, from, to, source }) {
       sheetAll,
       sheet: sheetInRange,
       single: singleInRange,
+      metaAll,
+      meta: metaInRange,
       filtered: leads.length,
     },
   };
@@ -183,8 +187,22 @@ function aggregateDatesByEmployee(employeeId) {
         sheetCount: {
           $sum: { $cond: [{ $eq: ["$source", "bulk_import"] }, 1, 0] },
         },
+        metaCount: {
+          $sum: { $cond: [{ $eq: ["$source", "meta_sheet"] }, 1, 0] },
+        },
         singleCount: {
-          $sum: { $cond: [{ $ne: ["$source", "bulk_import"] }, 1, 0] },
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $ne: ["$source", "bulk_import"] },
+                  { $ne: ["$source", "meta_sheet"] },
+                ],
+              },
+              1,
+              0,
+            ],
+          },
         },
         adminAssignedCount: {
           $sum: {
@@ -220,6 +238,7 @@ function aggregateDatesByEmployee(employeeId) {
         date: "$_id",
         count: 1,
         sheetCount: 1,
+        metaCount: 1,
         singleCount: 1,
         adminAssignedCount: 1,
         unassigned: 1,
@@ -274,7 +293,9 @@ export async function GET(req) {
         from: searchParams.get("from"),
         to: searchParams.get("to"),
         source:
-          sourceParam === "bulk_import" || sourceParam === "manual"
+          sourceParam === "bulk_import" ||
+          sourceParam === "manual" ||
+          sourceParam === "meta_sheet"
             ? sourceParam
             : "",
       });
@@ -436,6 +457,7 @@ export async function GET(req) {
         statsMap.set(empId, {
           sheetCount: 0,
           singleCount: 0,
+          metaCount: 0,
           adminAssignedCount: 0,
           lastActivityAt: null,
         });
@@ -443,6 +465,8 @@ export async function GET(req) {
       const entry = statsMap.get(empId);
       if (stat._id.source === "bulk_import") {
         entry.sheetCount = stat.count;
+      } else if (stat._id.source === "meta_sheet") {
+        entry.metaCount = stat.count;
       } else {
         entry.singleCount += stat.count;
       }
@@ -459,10 +483,11 @@ export async function GET(req) {
       const stats = statsMap.get(String(emp._id)) || {
         sheetCount: 0,
         singleCount: 0,
+        metaCount: 0,
         adminAssignedCount: 0,
         lastActivityAt: null,
       };
-      const totalLeads = stats.sheetCount + stats.singleCount;
+      const totalLeads = stats.sheetCount + stats.singleCount + (stats.metaCount || 0);
       return {
         employeeId: emp._id,
         fullname: emp.fullname,
@@ -471,6 +496,7 @@ export async function GET(req) {
         totalLeads,
         sheetCount: stats.sheetCount,
         singleCount: stats.singleCount,
+        metaCount: stats.metaCount || 0,
         adminAssignedCount: stats.adminAssignedCount,
         lastActivityAt: stats.lastActivityAt,
         lastActivityDate: stats.lastActivityAt

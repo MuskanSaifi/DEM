@@ -82,3 +82,8 @@ export function getCloudinaryUploadUrl() {
 export function getSalesAutoDeactivationEnabled() {
   return process.env.SALES_AUTO_DEACTIVATION === "true";
 }
+
+/** Shared secret for Google Apps Script → /api/sales/leads/meta-sheet-sync */
+export function getMetaSheetSyncSecret() {
+  return optionalEnv("META_SHEET_SYNC_SECRET", "");
+}
