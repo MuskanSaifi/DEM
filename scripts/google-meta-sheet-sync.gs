@@ -61,14 +61,39 @@ function syncMetaSheetToDialExportMart() {
       return -1;
     };
 
-    var iName = col(["name", "client name", "full name"]);
-    var iPhone = col(["phone number", "phone", "mobile", "mobile number", "contact"]);
+    var iName = col([
+      "full_name",
+      "fullname",
+      "full name",
+      "name",
+      "client name",
+    ]);
+    var iPhone = col([
+      "phone",
+      "phone number",
+      "mobile",
+      "mobile number",
+      "contact",
+    ]);
     var iEmail = col(["email", "e-mail"]);
-    var iPlatform = col(["platform", "source"]);
-    var iAddress = col(["address", "location"]);
+    var iCompany = col(["company_name", "company name", "company"]);
+    var iPlatform = col(["platform", "source", "business type"]);
+    var iAddress = col([
+      "street_address",
+      "street address",
+      "address",
+      "location",
+    ]);
+    var iProduct = col([
+      "type products sell",
+      "type product sell",
+      "product",
+    ]);
     var iRemarks = col(["remarks", "remark", "comment"]);
     var iFeedback = col(["feedback", "follow up", "followup"]);
     var iDate = col(["date", "lead date"]);
+    var iBiz = col(["business type"]);
+    var iYears = col(["years of business operation"]);
     if (iName < 0 || iPhone < 0) continue;
 
     for (var r = 1; r < values.length; r++) {
@@ -76,16 +101,27 @@ function syncMetaSheetToDialExportMart() {
       var name = cell(line, iName);
       var phone = cell(line, iPhone);
       if (!name || !phone) continue;
+      var product = cell(line, iProduct) || tabName;
+      var remarks = cell(line, iRemarks);
+      var biz = cell(line, iBiz);
+      var years = cell(line, iYears);
+      var extra = [];
+      if (biz) extra.push("Business Type: " + biz);
+      if (years) extra.push("Years: " + years);
+      if (extra.length) {
+        remarks = remarks ? remarks + " | " + extra.join(" | ") : extra.join(" | ");
+      }
       rows.push({
         name: name,
         "phone number": phone,
         email: cell(line, iEmail),
-        platform: cell(line, iPlatform),
+        company: cell(line, iCompany),
+        platform: cell(line, iPlatform) || biz,
         address: cell(line, iAddress),
-        remarks: cell(line, iRemarks),
+        remarks: remarks,
         feedback: cell(line, iFeedback),
         date: cell(line, iDate),
-        product: tabName,
+        product: product,
         sheetTab: tabName,
         rowKey: ss.getId() + ":" + tabName + ":" + (r + 1),
       });

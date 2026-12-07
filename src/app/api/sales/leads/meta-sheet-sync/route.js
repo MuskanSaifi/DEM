@@ -85,6 +85,7 @@ function formatRow(row) {
     "clientname",
     "full name",
     "fullname",
+    "full_name",
   ]);
   const mobileRaw = pick(row, [
     "phone number",
@@ -98,19 +99,31 @@ function formatRow(row) {
   if (!clientName || mobile.length < 10) return null;
 
   const product =
-    pick(row, ["product", "sheet", "tab", "sheetTab", "sheet tab"]) ||
-    pick(row, ["product tab"]) ||
-    "Meta Ads";
+    pick(row, [
+      "product",
+      "type products sell",
+      "type product sell",
+      "sheet",
+      "tab",
+      "sheetTab",
+      "sheet tab",
+      "product tab",
+    ]) || "Meta Ads";
 
   return {
     clientName,
-    companyName: pick(row, ["company", "company name", "companyname"]),
+    companyName: pick(row, [
+      "company",
+      "company name",
+      "companyname",
+      "company_name",
+    ]),
     mobile,
     email: pick(row, ["email", "e-mail"]).toLowerCase(),
     state: pick(row, ["state"]),
     product,
-    platform: pick(row, ["platform", "source", "ad platform"]),
-    address: pick(row, ["address", "location"]),
+    platform: pick(row, ["platform", "source", "ad platform", "business type"]),
+    address: pick(row, ["address", "location", "street_address", "street address"]),
     sheetRemarks: pick(row, ["remarks", "remark", "comment"]),
     sheetFeedback: pick(row, ["feedback", "follow up", "followup"]),
     sheetTab: pick(row, ["sheetTab", "tab", "sheet"]) || product,
