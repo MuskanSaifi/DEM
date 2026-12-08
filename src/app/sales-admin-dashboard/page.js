@@ -831,8 +831,17 @@ export default function SalesAdminDashboard() {
     }
   };
 
-  const handleAssignLeads = async () => {
-    if (!assignTo || selectedLeads.length === 0) {
+  const postAssignLeads = async ({ unassign = false } = {}) => {
+    if (selectedLeads.length === 0) {
+      setToast({
+        type: "error",
+        message: "Please select leads",
+      });
+      setTimeout(() => setToast(null), 3000);
+      return;
+    }
+    const shouldUnassign = unassign || assignTo === "unassigned";
+    if (!shouldUnassign && !assignTo) {
       setToast({
         type: "error",
         message: "Please select leads and an employee",
@@ -848,18 +857,20 @@ export default function SalesAdminDashboard() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          leadIds: selectedLeads,
-          assignedTo: assignTo,
-        }),
+        body: JSON.stringify(
+          shouldUnassign
+            ? { leadIds: selectedLeads, unassign: true }
+            : { leadIds: selectedLeads, assignedTo: assignTo }
+        ),
       });
       const data = await res.json();
-      
+
       if (!res.ok) {
-        // HTTP error status
         setToast({
           type: "error",
-          message: data.message || `Assignment failed (${res.status}). Please try again.`,
+          message:
+            data.message ||
+            `${shouldUnassign ? "Unassign" : "Assignment"} failed (${res.status}). Please try again.`,
         });
         setTimeout(() => setToast(null), 5000);
         return;
@@ -868,18 +879,27 @@ export default function SalesAdminDashboard() {
       if (data.success) {
         setToast({
           type: "success",
-          message: data.message || `${data.modifiedCount || selectedLeads.length} leads assigned successfully`,
+          message:
+            data.message ||
+            (shouldUnassign
+              ? `${data.modifiedCount || selectedLeads.length} leads unassigned — New Data me wapas`
+              : `${data.modifiedCount || selectedLeads.length} leads assigned successfully`),
         });
         setSelectedLeads([]);
         setAssignTo("");
+        setEmployeeSearch("");
         fetchData(token);
         fetchLeaderboard(token);
         fetchDailyReport(token, reportDate);
+        refreshStats(token);
+        setImportHistoryRefreshKey((k) => k + 1);
         setTimeout(() => setToast(null), 5000);
       } else {
         setToast({
           type: "error",
-          message: data.message || "Assignment failed. Please try again.",
+          message:
+            data.message ||
+            `${shouldUnassign ? "Unassign" : "Assignment"} failed. Please try again.`,
         });
         setTimeout(() => setToast(null), 5000);
       }
@@ -892,6 +912,9 @@ export default function SalesAdminDashboard() {
       setTimeout(() => setToast(null), 5000);
     }
   };
+
+  const handleAssignLeads = () => postAssignLeads();
+  const handleUnassignLeads = () => postAssignLeads({ unassign: true });
 
   const handleSendMessage = async () => {
     if (!newMessage.trim() || !selectedConversation) return;
@@ -1554,7 +1577,9 @@ export default function SalesAdminDashboard() {
                       <span role="img" aria-hidden="true">
                         👤
                       </span>
-                      {selectedAssignEmployee?.fullname || "Select Employee"}
+                      {assignTo === "unassigned"
+                        ? "Unassigned"
+                        : selectedAssignEmployee?.fullname || "Select Employee"}
                     </span>
                     <span className="text-xs text-gray-500">▾</span>
                   </button>
@@ -1568,7 +1593,27 @@ export default function SalesAdminDashboard() {
                         className="sales-input-focus w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm"
                       />
                       <div className="max-h-52 overflow-y-auto">
-                        {filteredAssignEmployees.length === 0 && (
+                        {(!employeeSearch.trim() ||
+                          "unassigned".includes(employeeSearch.trim().toLowerCase())) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAssignTo("unassigned");
+                              setEmployeeSearch("");
+                              setShowAssignDropdown(false);
+                            }}
+                            className={`w-full text-left px-3 py-1.5 rounded-lg text-sm hover:bg-amber-50 ${
+                              assignTo === "unassigned"
+                                ? "bg-amber-100 text-amber-900 font-semibold"
+                                : "text-gray-800"
+                            }`}
+                          >
+                            Unassigned
+                          </button>
+                        )}
+                        {filteredAssignEmployees.length === 0 &&
+                          employeeSearch.trim() &&
+                          !"unassigned".includes(employeeSearch.trim().toLowerCase()) && (
                           <p className="text-xs text-gray-400 px-2 py-2">
                             No employees match your search.
                           </p>
@@ -1610,16 +1655,28 @@ export default function SalesAdminDashboard() {
               </div>
               <div className="flex gap-2">
                 <button
+                  type="button"
                   onClick={handleAssignLeads}
                   disabled={!assignTo}
                   className="px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition font-semibold text-sm shadow"
                 >
-                  ✅ Assign {selectedLeads.length} Lead(s)
+                  {assignTo === "unassigned"
+                    ? `Unassign ${selectedLeads.length} Lead(s)`
+                    : `✅ Assign ${selectedLeads.length} Lead(s)`}
                 </button>
                 <button
+                  type="button"
+                  onClick={handleUnassignLeads}
+                  className="px-5 py-2.5 bg-white text-amber-900 border-2 border-amber-700 rounded-xl hover:bg-amber-100 transition font-semibold text-sm shadow"
+                >
+                  Unassign {selectedLeads.length} Lead(s)
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setSelectedLeads([]);
                     setAssignTo("");
+                    setEmployeeSearch("");
                   }}
                   className="px-5 py-2.5 bg-gray-700 text-white rounded-xl hover:bg-gray-800 transition font-semibold text-sm"
                 >
@@ -1923,10 +1980,25 @@ export default function SalesAdminDashboard() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap space-x-2">
                       <select
-                        value={lead.assignedTo?._id || ""}
+                        value={lead.assignedTo?._id || "unassigned"}
                         onChange={(e) => {
                           const assignedToId = e.target.value;
-                          if (!assignedToId) return;
+                          if (assignedToId === "unassigned" || !assignedToId) {
+                            patchLead(
+                              lead._id,
+                              { assignedTo: "unassigned" },
+                              {
+                                assignedTo: null,
+                                assignedAt: null,
+                                assignedBy: null,
+                              },
+                              {
+                                toast: "Lead unassigned — New Data me wapas",
+                                refreshStats: true,
+                              }
+                            );
+                            return;
+                          }
                           const emp = employees.find((em) => em._id === assignedToId);
                           patchLead(
                             lead._id,
@@ -1944,7 +2016,7 @@ export default function SalesAdminDashboard() {
                         }}
                         className="text-sm border rounded px-2 py-1"
                       >
-                        <option value="">Assign</option>
+                        <option value="unassigned">Unassigned</option>
                         {employees.map((emp) => (
                               <option key={emp._id} value={emp._id}>
                             {emp.fullname}
@@ -2100,10 +2172,25 @@ export default function SalesAdminDashboard() {
                       </div>
                       <div className="flex items-center justify-between mt-1 gap-2">
                         <select
-                          value={lead.assignedTo?._id || ""}
+                          value={lead.assignedTo?._id || "unassigned"}
                           onChange={(e) => {
                             const assignedToId = e.target.value;
-                            if (!assignedToId) return;
+                            if (assignedToId === "unassigned" || !assignedToId) {
+                              patchLead(
+                                lead._id,
+                                { assignedTo: "unassigned" },
+                                {
+                                  assignedTo: null,
+                                  assignedAt: null,
+                                  assignedBy: null,
+                                },
+                                {
+                                  toast: "Lead unassigned — New Data me wapas",
+                                  refreshStats: true,
+                                }
+                              );
+                              return;
+                            }
                             const emp = employees.find((em) => em._id === assignedToId);
                             patchLead(
                               lead._id,
@@ -2121,7 +2208,7 @@ export default function SalesAdminDashboard() {
                           }}
                           className="text-xs border rounded px-2 py-1 bg-white"
                         >
-                          <option value="">Assign</option>
+                          <option value="unassigned">Unassigned</option>
                           {employees.map((emp) => (
                             <option key={emp._id} value={emp._id}>
                               {emp.fullname}

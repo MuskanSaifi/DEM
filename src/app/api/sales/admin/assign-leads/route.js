@@ -34,7 +34,7 @@ export async function POST(req) {
       );
     }
 
-    const { leadIds, assignedTo } = await req.json();
+    const { leadIds, assignedTo, unassign } = await req.json();
 
     if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
       return NextResponse.json(
@@ -43,20 +43,28 @@ export async function POST(req) {
       );
     }
 
-    if (!assignedTo) {
+    const shouldUnassign =
+      unassign === true ||
+      assignedTo === null ||
+      assignedTo === "" ||
+      assignedTo === "unassigned";
+
+    if (!shouldUnassign && !assignedTo) {
       return NextResponse.json(
         { success: false, message: "Assigned to employee ID required" },
         { status: 400 }
       );
     }
 
-    // Validate employee exists
-    const employee = await SalesEmployee.findById(assignedTo);
-    if (!employee) {
-      return NextResponse.json(
-        { success: false, message: "Employee not found" },
-        { status: 404 }
-      );
+    let employee = null;
+    if (!shouldUnassign) {
+      employee = await SalesEmployee.findById(assignedTo);
+      if (!employee) {
+        return NextResponse.json(
+          { success: false, message: "Employee not found" },
+          { status: 404 }
+        );
+      }
     }
 
     // Convert string IDs to ObjectId (MongoDB handles this automatically, but we validate)
@@ -68,7 +76,7 @@ export async function POST(req) {
       );
     }
 
-    if (!mongoose.Types.ObjectId.isValid(assignedTo)) {
+    if (!shouldUnassign && !mongoose.Types.ObjectId.isValid(assignedTo)) {
       return NextResponse.json(
         { success: false, message: "Invalid employee ID" },
         { status: 400 }
@@ -88,23 +96,32 @@ export async function POST(req) {
     }
 
     const now = new Date();
-    // Update leads (MongoDB will auto-convert string IDs to ObjectId)
     const result = await SalesLead.updateMany(
       { _id: { $in: validLeadIds } },
-      {
-        $set: {
-          assignedTo,
-          assignedAt: now,
-          assignedBy: admin.id,
-        },
-      }
+      shouldUnassign
+        ? {
+            $set: {
+              assignedTo: null,
+              assignedAt: null,
+              assignedBy: null,
+            },
+          }
+        : {
+            $set: {
+              assignedTo,
+              assignedAt: now,
+              assignedBy: admin.id,
+            },
+          }
     );
 
     if (result.modifiedCount === 0) {
       return NextResponse.json(
         {
           success: false,
-          message: "No leads were updated. They may already be assigned to this employee.",
+          message: shouldUnassign
+            ? "No leads were unassigned. They may already be unassigned."
+            : "No leads were updated. They may already be assigned to this employee.",
         },
         { status: 400 }
       );
@@ -118,7 +135,9 @@ export async function POST(req) {
     return NextResponse.json(
       {
         success: true,
-        message: `${result.modifiedCount} of ${validLeadIds.length} leads assigned successfully`,
+        message: shouldUnassign
+          ? `${result.modifiedCount} of ${validLeadIds.length} leads unassigned — New Data me wapas aa gayi`
+          : `${result.modifiedCount} of ${validLeadIds.length} leads assigned successfully`,
         leads,
         modifiedCount: result.modifiedCount,
         totalRequested: validLeadIds.length,

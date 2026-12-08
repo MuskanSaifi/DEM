@@ -185,6 +185,8 @@ function AssignBar({
   setShowAssignDropdown,
   assigning,
   onAssign,
+  onUnassign,
+  showUnassign = false,
 }) {
   const filteredEmployees = useMemo(() => {
     const q = employeeSearch.trim().toLowerCase();
@@ -253,6 +255,16 @@ function AssignBar({
       >
         {assigning ? "Assigning…" : `Assign ${selectedCount} Lead(s)`}
       </button>
+      {showUnassign && onUnassign ? (
+        <button
+          type="button"
+          onClick={onUnassign}
+          disabled={assigning}
+          className="px-5 py-2 bg-white border-2 border-amber-500 hover:bg-amber-100 disabled:opacity-50 text-amber-900 font-semibold rounded-xl text-sm transition"
+        >
+          {assigning ? "Updating…" : `Unassign ${selectedCount} Lead(s)`}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -546,9 +558,22 @@ export default function ImportDataHistory({
   }, [visibleLeads, tableSearch, tab, addedByFilter]);
 
   const selectableLeads = useMemo(
-    () => filteredLeads.filter((l) => !l.assignedTo),
-    [filteredLeads]
+    () =>
+      tab === "employee"
+        ? filteredLeads
+        : filteredLeads.filter((l) => !l.assignedTo),
+    [filteredLeads, tab]
   );
+
+  const refreshAfterAssignChange = async () => {
+    if (tab === "unassigned") {
+      await fetchUnassigned();
+    } else {
+      await fetchLeadsForEmployeeDate(selectedEmployee, selectedDate);
+      await fetchDatesForEmployee(selectedEmployee);
+      await fetchEmployeeImports();
+    }
+  };
 
   const handleAssign = async () => {
     if (!assignTo || selectedLeadIds.length === 0) return;
@@ -570,24 +595,63 @@ export default function ImportDataHistory({
       if (data.success) {
         const assignedName =
           employees.find((e) => e._id === assignTo)?.fullname || "salesperson";
+        const count = selectedLeadIds.length;
         setSelectedLeadIds([]);
         setAssignTo("");
         setEmployeeSearch("");
-        if (tab === "unassigned") {
-          await fetchUnassigned();
-        } else {
-          await fetchLeadsForEmployeeDate(selectedEmployee, selectedDate);
-          await fetchDatesForEmployee(selectedEmployee);
-          await fetchEmployeeImports();
-        }
+        await refreshAfterAssignChange();
         onAssignSuccess?.(
-          data.message || `${selectedLeadIds.length} leads assigned to ${assignedName}`
+          data.message || `${count} leads assigned to ${assignedName}`
         );
       } else {
         setError(data.message || "Assignment failed");
       }
     } catch (err) {
       setError("Assignment failed: " + err.message);
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const handleUnassign = async () => {
+    if (selectedLeadIds.length === 0) return;
+    const idsToUnassign = selectedLeadIds.filter((id) => {
+      const lead = filteredLeads.find((l) => l._id === id);
+      return Boolean(lead?.assignedTo);
+    });
+    if (idsToUnassign.length === 0) {
+      setError("Select assigned leads to unassign");
+      return;
+    }
+    setAssigning(true);
+    setError("");
+    try {
+      const res = await fetch("/api/sales/admin/assign-leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          leadIds: idsToUnassign,
+          unassign: true,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const count = idsToUnassign.length;
+        setSelectedLeadIds([]);
+        setAssignTo("");
+        setEmployeeSearch("");
+        await refreshAfterAssignChange();
+        onAssignSuccess?.(
+          data.message || `${count} leads unassigned — New Data me wapas`
+        );
+      } else {
+        setError(data.message || "Unassign failed");
+      }
+    } catch (err) {
+      setError("Unassign failed: " + err.message);
     } finally {
       setAssigning(false);
     }
@@ -1345,10 +1409,8 @@ export default function ImportDataHistory({
                         <td className="px-4 py-2.5">
                           <input
                             type="checkbox"
-                            disabled={!!lead.assignedTo}
                             checked={selectedLeadIds.includes(lead._id)}
                             onChange={(e) => {
-                              if (lead.assignedTo) return;
                               if (e.target.checked) {
                                 setSelectedLeadIds((prev) => [...prev, lead._id]);
                               } else {
@@ -1357,7 +1419,7 @@ export default function ImportDataHistory({
                                 );
                               }
                             }}
-                            className="rounded disabled:opacity-40"
+                            className="rounded"
                           />
                         </td>
                         <td className="px-4 py-2.5 text-sm font-medium text-gray-900">{lead.clientName}</td>
@@ -1392,6 +1454,8 @@ export default function ImportDataHistory({
               setShowAssignDropdown={setShowAssignDropdown}
               assigning={assigning}
               onAssign={handleAssign}
+              onUnassign={handleUnassign}
+              showUnassign
             />
           </>
         )}

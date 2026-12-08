@@ -72,10 +72,16 @@ export async function PATCH(req, { params }) {
       lead.assignedTo = user.id;
       lead.assignedAt = new Date();
       lead.assignedBy = null;
-    } else if (assignedTo && user.role === "sales-admin") {
-      lead.assignedTo = assignedTo;
-      lead.assignedAt = new Date();
-      lead.assignedBy = user.id;
+    } else if (user.role === "sales-admin" && assignedTo !== undefined) {
+      if (!assignedTo || assignedTo === "unassigned") {
+        lead.assignedTo = null;
+        lead.assignedAt = null;
+        lead.assignedBy = null;
+      } else {
+        lead.assignedTo = assignedTo;
+        lead.assignedAt = new Date();
+        lead.assignedBy = user.id;
+      }
     }
 
     // Update status
