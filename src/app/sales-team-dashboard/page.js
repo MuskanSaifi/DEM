@@ -50,8 +50,8 @@ function isFreshLead(lead) {
 function getLeadOrigin(lead) {
   if (lead.source === "meta_sheet") {
     return {
-      label: "Meta Ads",
-      title: "This lead came from Meta / ads Google Sheet",
+      label: "Meta Leads",
+      title: "Meta Leads — Google Sheet se aaya data",
       className: "bg-fuchsia-600 text-white",
     };
   }

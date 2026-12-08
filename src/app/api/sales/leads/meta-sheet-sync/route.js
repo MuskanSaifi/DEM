@@ -108,7 +108,7 @@ function formatRow(row) {
       "sheetTab",
       "sheet tab",
       "product tab",
-    ]) || "Meta Ads";
+    ]) || "Meta Leads";
 
   return {
     clientName,
@@ -260,7 +260,7 @@ export async function POST(req) {
 
     return NextResponse.json({
       success: true,
-      message: `${inserted} new Meta Sheet leads saved to New Data`,
+      message: `${inserted} new Meta Leads saved to New Data`,
       inserted,
       updated,
       skippedDuplicate,

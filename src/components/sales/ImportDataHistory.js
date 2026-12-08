@@ -29,7 +29,7 @@ function SourceBadge({ source }) {
   if (source === "meta_sheet") {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">
-        Meta Sheet
+        Meta Leads
       </span>
     );
   }
@@ -48,7 +48,7 @@ function SourceBadge({ source }) {
 }
 
 function addedByLabel(lead) {
-  if (lead?.source === "meta_sheet") return "Meta Ads";
+  if (lead?.source === "meta_sheet") return "Meta Leads";
   if (lead?.createdBy?.fullname) return lead.createdBy.fullname;
   if (lead?.source === "bulk_import") return "Admin · Sheet";
   return "Admin";
@@ -109,7 +109,7 @@ function BulkSelectBar({ selectableLeads, selectedLeadIds, onSelectIds }) {
           type="button"
           disabled={total === 0}
           onClick={() => selectCount(n)}
-          className={`px-3 py-2 text-sm font-semibold rounded-lg border disabled:opacity-50 ${
+          className={`px-2.5 py-1.5 text-sm font-semibold rounded-lg border disabled:opacity-50 ${
             isPresetActive(n)
               ? "bg-cyan-600 text-white border-cyan-600"
               : "bg-white border-gray-300 hover:bg-cyan-50 hover:border-cyan-400"
@@ -133,14 +133,14 @@ function BulkSelectBar({ selectableLeads, selectedLeadIds, onSelectIds }) {
               applyCustom();
             }
           }}
-          className="sales-input-focus w-[92px] border border-gray-300 rounded-lg px-2 py-2 text-sm"
+          className="sales-input-focus w-[92px] border border-gray-300 rounded-lg px-2 py-1.5 text-sm"
           aria-label="Custom lead count"
         />
         <button
           type="button"
           disabled={total === 0 || !String(customN).trim()}
           onClick={applyCustom}
-          className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+          className="px-2.5 py-1.5 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
         >
           Select
         </button>
@@ -149,7 +149,7 @@ function BulkSelectBar({ selectableLeads, selectedLeadIds, onSelectIds }) {
         type="button"
         onClick={() => selectCount(total)}
         disabled={total === 0}
-        className={`px-3 py-2 text-sm font-medium rounded-lg border disabled:opacity-50 ${
+        className={`px-2.5 py-1.5 text-sm font-medium rounded-lg border disabled:opacity-50 ${
           selectedCount === total && total > 0
             ? "bg-cyan-600 text-white border-cyan-600"
             : "bg-white border-gray-300 hover:bg-gray-50"
@@ -161,7 +161,7 @@ function BulkSelectBar({ selectableLeads, selectedLeadIds, onSelectIds }) {
         type="button"
         onClick={() => onSelectIds([])}
         disabled={selectedCount === 0}
-        className="px-3 py-2 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+        className="px-2.5 py-1.5 text-sm font-medium bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
       >
         Clear
       </button>
@@ -197,7 +197,7 @@ function AssignBar({
   if (selectedCount === 0) return null;
 
   return (
-    <div className="px-6 py-4 border-t bg-amber-50 flex flex-wrap items-center gap-3 flex-shrink-0">
+    <div className="px-4 py-2.5 border-t bg-amber-50 flex flex-wrap items-center gap-3 flex-shrink-0">
       <span className="font-semibold text-amber-900 text-sm">
         {selectedCount} selected
       </span>
@@ -262,7 +262,7 @@ function FilterChip({ active, count, label, hint, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`flex flex-col items-start min-w-[118px] px-4 py-3 rounded-2xl border-2 text-left transition ${
+      className={`flex flex-col items-start min-w-[96px] px-3 py-2 rounded-xl border-2 text-left transition ${
         active
           ? "bg-cyan-600 border-cyan-600 text-white shadow-md"
           : "bg-white border-gray-200 text-gray-700 hover:border-cyan-300 hover:bg-cyan-50"
@@ -271,7 +271,7 @@ function FilterChip({ active, count, label, hint, onClick }) {
       <span className={`text-[11px] font-semibold uppercase tracking-wide ${active ? "text-cyan-100" : "text-gray-500"}`}>
         {label}
       </span>
-      <span className="text-2xl font-bold leading-tight mt-0.5">{count}</span>
+      <span className="text-xl font-bold leading-tight mt-0.5">{count}</span>
       {hint ? (
         <span className={`text-[11px] mt-0.5 ${active ? "text-cyan-100" : "text-gray-400"}`}>
           {hint}
@@ -326,6 +326,7 @@ export default function ImportDataHistory({
   const [error, setError] = useState("");
   const [tableSearch, setTableSearch] = useState("");
   const [addedByFilter, setAddedByFilter] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const token =
     typeof window !== "undefined"
@@ -465,6 +466,7 @@ export default function ImportDataHistory({
     setListEmployeeSearch("");
     setTableSearch("");
     setAddedByFilter("");
+    setFiltersOpen(false);
     setAssignTo("");
     setEmployeeSearch("");
     setError("");
@@ -624,16 +626,13 @@ export default function ImportDataHistory({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col">
-        <div className="px-6 py-4 border-b flex-shrink-0">
-          <div className="flex justify-between items-start gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[94vh] h-[94vh] flex flex-col">
+        <div className="px-4 py-2.5 border-b flex-shrink-0">
+          <div className="flex justify-between items-center gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-gray-900">
                 New Data
               </h2>
-              <p className="text-sm text-gray-500 mt-0.5">
-                Added by = jisne lead add ki, lekin khud ko assign nahi ki. Yahan se salesperson ko assign karein.
-              </p>
             </div>
             <button
               type="button"
@@ -644,7 +643,7 @@ export default function ImportDataHistory({
               ✕
             </button>
           </div>
-          <div className="mt-4 flex gap-2">
+          <div className="mt-2 flex gap-2">
             <button
               type="button"
               onClick={() => {
@@ -652,7 +651,7 @@ export default function ImportDataHistory({
                 setSelectedLeadIds([]);
                 setError("");
               }}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+              className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition ${
                 tab === "unassigned"
                   ? "bg-cyan-600 text-white shadow"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -672,7 +671,7 @@ export default function ImportDataHistory({
                 setSelectedLeadIds([]);
                 setError("");
               }}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
+              className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition ${
                 tab === "employee"
                   ? "bg-cyan-600 text-white shadow"
                   : "bg-gray-100 text-gray-600 hover:bg-gray-200"
@@ -691,7 +690,35 @@ export default function ImportDataHistory({
 
         {tab === "unassigned" ? (
           <>
-            <div className="px-6 pt-4 pb-3 flex-shrink-0 space-y-3">
+            <div className="px-4 pt-2 pb-2 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((p) => !p)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-left"
+              >
+                <span className="text-sm text-gray-700 truncate">
+                  <span className="font-semibold">Filters</span>
+                  <span className="text-gray-500">
+                    {" · "}
+                    {range === "all" && "All new"}
+                    {range === "today" && "Today"}
+                    {range === "3days" && "Last 3 days"}
+                    {range === "week" && "Last week"}
+                    {range === "custom" && "Calendar"}
+                    {sourceFilter === "meta_sheet" && " · Meta Leads"}
+                    {sourceFilter === "bulk_import" && " · Sheet Import"}
+                    {sourceFilter === "manual" && " · Single"}
+                    {addedByFilter &&
+                      ` · ${addedByOptions.find((o) => o.id === addedByFilter)?.name || "Added by"}`}
+                    {` · ${filteredLeads.length} leads`}
+                  </span>
+                </span>
+                <span className="text-xs text-gray-500 flex-shrink-0">
+                  {filtersOpen ? "▲ Hide" : "▼ Open"}
+                </span>
+              </button>
+              {filtersOpen && (
+              <div className="mt-2 space-y-2 border border-gray-200 rounded-xl p-3 bg-white max-h-[40vh] overflow-y-auto">
               <div className="flex flex-wrap gap-2">
                 <FilterChip
                   active={range === "all"}
@@ -803,7 +830,7 @@ export default function ImportDataHistory({
                       : "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200 hover:border-fuchsia-400"
                   }`}
                 >
-                  Meta Sheet ({counts.meta || 0})
+                  Meta Leads ({counts.meta || 0})
                 </button>
                 <button
                   type="button"
@@ -822,7 +849,7 @@ export default function ImportDataHistory({
                 </button>
                 {(counts.metaAll || 0) > 0 && sourceFilter !== "meta_sheet" && (
                   <span className="text-xs text-fuchsia-700">
-                    {counts.metaAll} unassigned Meta Ads lead{counts.metaAll === 1 ? "" : "s"} total
+                    {counts.metaAll} unassigned Meta Leads{counts.metaAll === 1 ? "" : ""} total
                   </span>
                 )}
                 {(counts.sheetAll || 0) > 0 && sourceFilter !== "bulk_import" && (
@@ -874,7 +901,7 @@ export default function ImportDataHistory({
                 <span className="font-bold text-gray-900">{filteredLeads.length}</span>
                 {" "}unassigned lead{filteredLeads.length === 1 ? "" : "s"}
                 {sourceFilter === "bulk_import" && " from admin sheet import"}
-                {sourceFilter === "meta_sheet" && " from Meta Ads Google Sheet"}
+                {sourceFilter === "meta_sheet" && " from Meta Leads Google Sheet"}
                 {sourceFilter === "manual" && " added one-by-one"}
                 {range === "today" && " · today"}
                 {range === "3days" && " · last 3 days"}
@@ -891,15 +918,17 @@ export default function ImportDataHistory({
                 )}
                 . 50 / 100 / 500 / custom select karke assign karein — list se hat jayengi.
               </p>
+              </div>
+              )}
             </div>
 
-            <div className="px-6 py-3 border-y bg-gray-50/50 flex flex-col gap-3 flex-shrink-0">
+            <div className="px-4 py-2 border-y bg-gray-50/50 flex flex-wrap items-center gap-2 flex-shrink-0">
               <input
                 type="text"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Search client, company, mobile, product, added by…"
-                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-2 text-sm w-full"
+                className="sales-input-focus border border-gray-300 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[180px]"
               />
               <BulkSelectBar
                 selectableLeads={selectableLeads}
@@ -927,14 +956,14 @@ export default function ImportDataHistory({
                   </span>
                   <p className="text-gray-600 font-medium">
                     {sourceFilter === "meta_sheet"
-                      ? "Is period mein koi unassigned Meta Sheet lead nahi hai"
+                      ? "Is period mein koi unassigned Meta Leads nahi hai"
                       : sourceFilter === "bulk_import"
                         ? "Is period mein koi unassigned sheet import nahi hai"
                         : "Is period mein koi unassigned new lead nahi hai"}
                   </p>
                   <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
                     {sourceFilter === "meta_sheet"
-                      ? "Google Advert sheet Apps Script se sync hone ke baad Meta Ads leads yahan aayengi."
+                      ? "Google sheet Apps Script se sync hone ke baad Meta Leads yahan aayengi."
                       : sourceFilter === "bulk_import"
                         ? "Bulk Import mein Assign to Employee Unassigned chhod kar sheet upload karein — woh yahan Sheet Import ki tarah dikhengi."
                         : "Today / Last 3 days / Last week / Calendar se dusra filter try karein"}
@@ -944,7 +973,7 @@ export default function ImportDataHistory({
                 <table className="min-w-full">
                   <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
-                      <th className="px-4 py-3 w-10">
+                      <th className="px-3 py-2 w-10">
                         <HeaderCheck
                           allSelected={
                             selectableLeads.length > 0 &&
@@ -964,18 +993,18 @@ export default function ImportDataHistory({
                           }}
                         />
                       </th> 
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Client</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Company</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Mobile</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Source</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Client</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Company</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Mobile</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Source</th>
                       <th
-                        className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase"
+                        className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase"
                         title="Jisne lead add ki — abhi unassigned hai, khud ko assign nahi ki"
                       >
                         Added by
                       </th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Added on</th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Added on</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -992,7 +1021,7 @@ export default function ImportDataHistory({
                                 : ""
                         }`}
                       >
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-1.5">
                           <input
                             type="checkbox"
                             checked={selectedLeadIds.includes(lead._id)}
@@ -1008,43 +1037,37 @@ export default function ImportDataHistory({
                             className="rounded"
                           />
                         </td>
-                        <td className="px-4 py-2.5 text-sm font-medium text-gray-900">
-                          <div className="flex flex-col gap-1">
-                            <span>{lead.clientName}</span>
+                        <td className="px-3 py-1.5 text-sm font-medium text-gray-900">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate max-w-[180px]" title={lead.sheetFeedback || lead.clientName}>
+                              {lead.clientName}
+                            </span>
                             <MetaAdsBadge lead={lead} />
-                            {lead.sheetFeedback ? (
-                              <span className="text-[11px] font-normal text-fuchsia-800">
-                                Feedback: {lead.sheetFeedback}
-                              </span>
-                            ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-sm text-gray-600">
+                        <td className="px-3 py-1.5 text-sm text-gray-600 truncate max-w-[140px]">
                           {lead.companyName || "—"}
                         </td>
-                        <td className="px-4 py-2.5 text-sm text-gray-600">
+                        <td className="px-3 py-1.5 text-sm text-gray-600 whitespace-nowrap">
                           {lead.mobile}
                         </td>
-                        <td className="px-4 py-2.5 text-sm text-gray-600">
+                        <td className="px-3 py-1.5 text-sm text-gray-600 truncate max-w-[160px]" title={lead.address || lead.product || ""}>
                           {lead.product || "—"}
-                          {lead.address ? (
-                            <div className="text-[11px] text-gray-400 mt-0.5">{lead.address}</div>
-                          ) : null}
                         </td>
-                        <td className="px-4 py-2.5 text-sm">
-                          <div className="flex flex-col gap-1 items-start">
+                        <td className="px-3 py-1.5 text-sm">
+                          <div className="flex items-center gap-1 flex-wrap">
                             <SourceBadge source={lead.source} />
                             {lead.platform ? (
-                              <span className="text-[11px] text-fuchsia-700 font-medium">
+                              <span className="text-[10px] text-fuchsia-700 font-medium uppercase">
                                 {lead.platform}
                               </span>
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5 text-sm">
+                        <td className="px-3 py-1.5 text-sm">
                           {lead.source === "meta_sheet" ? (
                             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">
-                              Meta Ads
+                              Meta Leads
                             </span>
                           ) : lead.source === "bulk_import" && !lead.createdBy?.fullname ? (
                             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-white">
@@ -1060,7 +1083,7 @@ export default function ImportDataHistory({
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-sm text-gray-600 whitespace-nowrap">
+                        <td className="px-3 py-1.5 text-sm text-gray-600 whitespace-nowrap">
                           {formatDateTime(lead.importedAt || lead.createdAt)}
                         </td>
                       </tr>
