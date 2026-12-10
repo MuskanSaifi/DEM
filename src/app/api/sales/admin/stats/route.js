@@ -4,6 +4,7 @@ import SalesEmployee from "@/models/SalesEmployee";
 import connectdb from "@/lib/dbConnect";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
+import { getWebsiteSellerUnassigned } from "@/lib/websiteSellerLeads";
 
 async function verifyAdmin(req) {
   try {
@@ -47,6 +48,7 @@ export async function GET(req) {
       unassignedLeads,
       paidLeads,
       totalEmployees,
+      sellerStats,
       employeeStats,
     ] = await Promise.all([
       SalesLead.countDocuments(),
@@ -65,6 +67,7 @@ export async function GET(req) {
       }),
       SalesLead.countDocuments({ paymentStatus: "paid" }),
       SalesEmployee.countDocuments({ isActive: true }),
+      getWebsiteSellerUnassigned({ includeList: false }),
       SalesLead.aggregate([
         {
           $group: {
@@ -95,11 +98,13 @@ export async function GET(req) {
       ]),
     ]);
 
+    const sellerUnpaid = sellerStats?.unpaid || sellerStats?.all || 0;
+
     return NextResponse.json(
       {
         success: true,
         stats: {
-          totalLeads,
+          totalLeads: totalLeads + sellerUnpaid,
           newLeads,
           contactedLeads,
           qualifiedLeads,
@@ -110,9 +115,10 @@ export async function GET(req) {
           ringingLeads,
           hotfollowupLeads,
           callbackLeads,
-          unassignedLeads,
+          unassignedLeads: unassignedLeads + sellerUnpaid,
           paidLeads,
           totalEmployees,
+          sellerUnpaidLeads: sellerUnpaid,
           employeeStats,
         },
       },

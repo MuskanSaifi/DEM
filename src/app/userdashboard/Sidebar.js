@@ -13,14 +13,11 @@ const Sidebar = ({ isSidebarOpen, setActiveContent, activeContent }) => {
     {
       icon: "/assets/dashboardicons/profile-1.png",
       label: "Profile",
-      subItems: ["User Profile", "Business Profile", "Bank Details", 
-        // "Manage Users"
-      ],
+      subItems: ["User Profile", "Business Profile", "Bank Details"],
     },
     {
       icon: "/assets/dashboardicons/products.png",
       label: "Manage Products",
-      // subItems: ["Add New Product", "My Product", "My Catalog"],
       subItems: ["Add New Product", "My Product"],
     },
     {
@@ -30,8 +27,8 @@ const Sidebar = ({ isSidebarOpen, setActiveContent, activeContent }) => {
     { icon: "/assets/dashboardicons/Payments.png", label: "Payments" },
     { icon: "/assets/dashboardicons/Report.png", label: "Certificates" },
     { icon: "/assets/dashboardicons/support-person.png", label: "Support Person" },
-    // { icon: "/assets/dashboardicons/aggrement.png", label: "Aggrement" },
-
+    { icon: "/assets/dashboardicons/Payments.png", label: "Membership", href: "/become-a-member" },
+    { icon: "/assets/dashboardicons/help-&-support.png", label: "Help & Support" },
   ];
 
   const toggleDropdown = (index) => {
@@ -61,7 +58,9 @@ const Sidebar = ({ isSidebarOpen, setActiveContent, activeContent }) => {
                 <div
                   className="sidebar-item"
                   onClick={() => {
-                    if (item.action) {
+                    if (item.href) {
+                      window.location.href = item.href;
+                    } else if (item.action) {
                       item.action();
                     } else {
                       item.subItems ? toggleDropdown(index) : setActiveContent(item.label);

@@ -8,6 +8,7 @@ import cloudinary from "@/lib/cloudinary"; // This imports the configured cloudi
 import SubCategory from "@/models/SubCategory";
 import mongoose from "mongoose"; // Import mongoose for ObjectId validation
 import { validateContent } from "@/middleware/contentValidation";
+import { sanitizeCustomSpecs, parseMoqQuantity } from "@/lib/productCustomSpecs";
 import jwt from "jsonwebtoken";
 import Admin from "@/models/Admin";
 
@@ -229,6 +230,18 @@ export async function PATCH(req) {
             );
         }
         // Case 4: No change (old === new) - do nothing
+
+        if (Object.prototype.hasOwnProperty.call(updateFields, "minimumOrderQuantity")) {
+            updateFields.minimumOrderQuantity = parseMoqQuantity(
+                updateFields.minimumOrderQuantity
+            );
+        }
+        if (updateFields.specifications && typeof updateFields.specifications === "object") {
+            updateFields.specifications = {
+                ...updateFields.specifications,
+                customSpecs: sanitizeCustomSpecs(updateFields.specifications.customSpecs),
+            };
+        }
 
         // ✅ If admin, allow updating any product. If user, only their own products.
         const query = admin 

@@ -55,6 +55,13 @@ function getLeadOrigin(lead) {
       className: "bg-fuchsia-600 text-white",
     };
   }
+  if (lead.source === "website_seller") {
+    return {
+      label: "All Seller",
+      title: "All Seller — website registered seller",
+      className: "bg-indigo-600 text-white",
+    };
+  }
   if (lead.assignedBy) {
     const adminName =
       typeof lead.assignedBy === "object" && lead.assignedBy?.fullname

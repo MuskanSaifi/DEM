@@ -504,9 +504,11 @@ const ProductDetailPage = () => {
                     <div className="bg-green-100 bg-opacity-40 text-green-700 text-4xl font-extrabold px-6 py-3 rounded-lg ">
                       ₹{product.price || "N/A"}
                     </div>
+                    {hasSpecValue(product.minimumOrderQuantity) && (
                     <div className="text-gray-700 font-medium text-lg">
-                      MOQ: <span className="font-bold text-gray-900">{formatMoqDisplay(product)}</span>
+                      MOQ: <span className="font-bold text-gray-900">{formatMoqDisplay(product)}{product.moqUnit ? ` ${product.moqUnit}` : ""}</span>
                     </div>
+                    )}
                   </div>
 
                   <div className="mt-6 border-t pt-4">
@@ -576,6 +578,14 @@ const ProductDetailPage = () => {
                               <td className="py-2 px-3">{product.specifications.application}</td>
                             </tr>
                           )}
+                          {(product.specifications?.customSpecs || [])
+                            .filter((row) => hasSpecValue(row?.label) && hasSpecValue(row?.value))
+                            .map((row) => (
+                            <tr key={row.label} className="even:bg-gray-50">
+                              <td className="py-2 px-3 font-medium text-gray-600">{row.label}</td>
+                              <td className="py-2 px-3">{row.value}</td>
+                            </tr>
+                          ))}
                         </tbody>
                       </table>
                     </div>

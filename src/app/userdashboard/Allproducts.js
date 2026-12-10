@@ -10,6 +10,12 @@ import { MOQ_UNIT_OPTIONS, normalizeMoqUnit } from "@/lib/moqUnits";
 import Image from "next/image";
 import Link from "next/link";
 import ProductImageManager from "@/components/ProductImageManager";
+import CategorySpecFields from "@/components/product/CategorySpecFields";
+import {
+  getSpecProfile,
+  mergeCustomSpecsForEdit,
+  sanitizeCustomSpecs,
+} from "@/lib/productCustomSpecs";
 
 const AllProducts = () => {
   const [products, setProducts] = useState([]);
@@ -74,6 +80,7 @@ const AllProducts = () => {
       otherMaterial: "",
       coverMaterial: "",
       foldable: false,
+      customSpecs: [{ label: "", value: "" }],
     },
     tradeInformation: {
       supplyAbility: "",
@@ -232,6 +239,11 @@ const AllProducts = () => {
       description: product.description || "",
       specifications: {
         ...product.specifications,
+        customSpecs: mergeCustomSpecsForEdit(
+          product.specifications?.customSpecs,
+          product.category?.name,
+          product.subCategory?.name
+        ),
       },
       tradeInformation: {
         ...product.tradeInformation,
@@ -323,16 +335,16 @@ const AllProducts = () => {
         updateData = {
           ...updateData,
           specifications: {
-            ...selectedProduct.specifications, // Preserve existing specifications
-            ...formData.specifications, // Apply changes from form
-            // Ensure numbers are converted
+            ...selectedProduct.specifications,
+            ...formData.specifications,
             thicknessTolerance: Number(formData.specifications.thicknessTolerance) || null,
             width: Number(formData.specifications.width) || null,
             length: Number(formData.specifications.length) || null,
             weight: Number(formData.specifications.weight) || null,
             widthTolerance: Number(formData.specifications.widthTolerance) || null,
             thickness: Number(formData.specifications.thickness) || null,
-            foldable: formData.specifications.foldable, // Ensure boolean is handled
+            foldable: formData.specifications.foldable,
+            customSpecs: sanitizeCustomSpecs(formData.specifications?.customSpecs),
           },
           tradeInformation: { // Trade information is also updated here
             ...selectedProduct.tradeInformation,
@@ -692,7 +704,7 @@ const AllProducts = () => {
         className="btn btn-link text-primary text-sm p-0"
         onClick={() => openModal(product, "specifications")}
       >
-        + Add Specifications & Trade Information
+        Edit Specifications
       </button>
       <button
         className="btn btn-link text-primary text-sm p-0"
@@ -1081,458 +1093,49 @@ const AllProducts = () => {
                 </div>
               </div>
 
-              <h5 className="mt-3">Product Specifications</h5>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Product Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.productType"
-                    value={formData.specifications?.productType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Material</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.material"
-                    value={formData.specifications?.material || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Finish</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.finish"
-                    value={formData.specifications?.finish || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Thickness</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.thickness"
-                      value={formData.specifications?.thickness || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.thicknessUnit"
-                      value={formData.specifications?.thicknessUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="mm">mm</option>
-                      <option value="cm">cm</option>
-                      <option value="inch">inch</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Thickness Tolerance</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.thicknessTolerance"
-                      value={formData.specifications?.thicknessTolerance || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.thicknessToleranceUnit"
-                      value={formData.specifications?.thicknessToleranceUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="mm">mm</option>
-                      <option value="cm">cm</option>
-                      <option value="inch">inch</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Width</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.width"
-                      value={formData.specifications?.width || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.widthUnit"
-                      value={formData.specifications?.widthUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="mm">mm</option>
-                      <option value="cm">cm</option>
-                      <option value="inch">inch</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Width Tolerance</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.widthTolerance"
-                      value={formData.specifications?.widthTolerance || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.widthToleranceUnit"
-                      value={formData.specifications?.widthToleranceUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="mm">mm</option>
-                      <option value="cm">cm</option>
-                      <option value="inch">inch</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Length</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.length"
-                      value={formData.specifications?.length || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.lengthUnit"
-                      value={formData.specifications?.lengthUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="mm">mm</option>
-                      <option value="cm">cm</option>
-                      <option value="meter">meter</option>
-                      <option value="inch">inch</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Weight</label>
-                  <div className="input-group">
-                    <input
-                      type="number"
-                      className="form-control"
-                      name="specifications.weight"
-                      value={formData.specifications?.weight || ""}
-                      onChange={handleChange}
-                    />
-                    <select
-                      className="form-select"
-                      name="specifications.weightUnit"
-                      value={formData.specifications?.weightUnit || ""}
-                      onChange={handleChange}
-                    >
-                      <option value="">Unit</option>
-                      <option value="kg">kg</option>
-                      <option value="g">g</option>
-                      <option value="lbs">lbs</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Metals Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.metalsType"
-                    value={formData.specifications?.metalsType || ""}
-                    onChange={(e) => {
-                      // Assuming comma-separated values for multiple metals
-                      setFormData((prev) => ({
-                        ...prev,
-                        specifications: {
-                          ...prev.specifications,
-                          metalsType: e.target.value.split(",").map(s => s.trim()),
-                        },
-                      }));
-                    }}
-                    placeholder="e.g., Gold, Silver"
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Shape</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.shape"
-                    value={formData.specifications?.shape || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Size</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.size"
-                    value={formData.specifications?.size || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Product Name (Specification)</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.productName"
-                    value={formData.specifications?.productName || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Color</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.color"
-                    value={formData.specifications?.color || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Coating</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.coating"
-                    value={formData.specifications?.coating || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Wood Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.woodType"
-                    value={formData.specifications?.woodType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Usage</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.usage"
-                    value={formData.specifications?.usage || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Processor Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.processorType"
-                    value={formData.specifications?.processorType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Type (Specification)</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.type"
-                    value={formData.specifications?.type || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Design</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.design"
-                    value={formData.specifications?.design || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Feature</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.feature"
-                    value={formData.specifications?.feature || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Metal Type (Specification)</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.metalType"
-                    value={formData.specifications?.metalType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Application</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.application"
-                    value={formData.specifications?.application || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Finishing (Specification)</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.finishing"
-                    value={formData.specifications?.finishing || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Origin</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.origin"
-                    value={formData.specifications?.origin || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Finish Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.finishType"
-                    value={formData.specifications?.finishType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Installation Type</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.installationType"
-                    value={formData.specifications?.installationType || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Other Material</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.otherMaterial"
-                    value={formData.specifications?.otherMaterial || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-md-6 mb-3">
-                  <label className="form-label">Cover Material</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    name="specifications.coverMaterial"
-                    value={formData.specifications?.coverMaterial || ""}
-                    onChange={handleChange}
-                  />
-                </div>
-
-                <div className="col-md-6 mb-3">
-                  <div className="form-check mt-4">
-                    <input
-                      type="checkbox"
-                      className="form-check-input"
-                      id="foldableCheck"
-                      name="specifications.foldable"
-                      checked={formData.specifications?.foldable || false}
-                      onChange={handleChange}
-                    />
-                    <label className="form-check-label" htmlFor="foldableCheck">Foldable</label>
-                  </div>
-                </div>
+              <div className="mt-4">
+                <CategorySpecFields
+                  profile={getSpecProfile(selectedProduct?.category?.name, selectedProduct?.subCategory?.name)}
+                  specs={formData.specifications}
+                  categoryLabel={[selectedProduct?.category?.name, selectedProduct?.subCategory?.name].filter(Boolean).join(" · ")}
+                  customSpecs={formData.specifications?.customSpecs || []}
+                  onChange={(e) => {
+                    const name = e?.target?.name;
+                    const value = e?.target?.type === "checkbox" ? e.target.checked : e.target.value;
+                    if (!name) return;
+                    setFormData((prev) => ({
+                      ...prev,
+                      specifications: { ...prev.specifications, [name]: value },
+                    }));
+                  }}
+                  onCustomChange={(index, key, value) => {
+                    const next = [...(formData.specifications.customSpecs || [])];
+                    next[index] = { ...next[index], [key]: value };
+                    setFormData((prev) => ({
+                      ...prev,
+                      specifications: { ...prev.specifications, customSpecs: next },
+                    }));
+                  }}
+                  onAddCustom={() =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      specifications: {
+                        ...prev.specifications,
+                        customSpecs: [...(prev.specifications.customSpecs || []), { label: "", value: "" }],
+                      },
+                    }))
+                  }
+                  onRemoveCustom={(index) => {
+                    const next = (formData.specifications.customSpecs || []).filter((_, i) => i !== index);
+                    setFormData((prev) => ({
+                      ...prev,
+                      specifications: {
+                        ...prev.specifications,
+                        customSpecs: next.length ? next : [{ label: "", value: "" }],
+                      },
+                    }));
+                  }}
+                />
               </div>
             </>
           )}

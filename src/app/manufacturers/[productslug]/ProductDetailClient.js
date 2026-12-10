@@ -362,10 +362,12 @@ const [minMOQ, setMinMOQ] = useState("");
                   {product.currency || "INR"}
                 </p>
 
+                {product.minimumOrderQuantity ? (
                 <p className="small text-muted mb-1">
                   MOQ: {product.minimumOrderQuantity}{" "}
-                  {product.moqUnit || "Number"}
+                  {product.moqUnit || ""}
                 </p>
+                ) : null}
 
                 {product.description && (
                   <p className="small text-muted flex-grow-1">

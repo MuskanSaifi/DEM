@@ -2,10 +2,15 @@ export const LEAD_SOURCE = {
   MANUAL: "manual",
   BULK_IMPORT: "bulk_import",
   META_SHEET: "meta_sheet",
+  WEBSITE_SELLER: "website_seller",
 };
 
 export function isMetaSheetLead(lead) {
   return lead?.source === LEAD_SOURCE.META_SHEET;
+}
+
+export function isWebsiteSellerLead(lead) {
+  return lead?.source === LEAD_SOURCE.WEBSITE_SELLER;
 }
 
 export function metaPlatformLabel(platform) {

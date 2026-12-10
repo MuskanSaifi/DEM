@@ -5,6 +5,8 @@ import connectdb from "@/lib/dbConnect";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { LEAD_SOURCE } from "@/lib/salesLeadSource";
+import { getWebsiteSellerUnassigned } from "@/lib/websiteSellerLeads";
 
 const IST_TIMEZONE = "Asia/Kolkata";
 
@@ -65,8 +67,15 @@ function unassignedQuery({ from, to, source } = {}) {
     });
   }
 
-  if (source === "bulk_import" || source === "manual" || source === "meta_sheet") {
+  if (
+    source === "bulk_import" ||
+    source === "manual" ||
+    source === "meta_sheet" ||
+    source === "website_seller"
+  ) {
     clauses.push({ source });
+  } else {
+    clauses.push({ source: { $ne: LEAD_SOURCE.WEBSITE_SELLER } });
   }
 
   return clauses.length === 1 ? clauses[0] : { $and: clauses };
@@ -79,7 +88,9 @@ async function getUnassignedNewLeads({ range, from, to, source }) {
   const lastWeek = { from: shiftIstYmd(today, -6), to: today };
   const date = { from: resolved.from, to: resolved.to };
 
-  const [all, todayCount, last3Count, lastWeekCount, sheetAll, sheetInRange, singleInRange, metaAll, metaInRange, leads] =
+  const wantSellers = source === "website_seller";
+
+  const [all, todayCount, last3Count, lastWeekCount, sheetAll, sheetInRange, singleInRange, metaAll, metaInRange, sellerStats, leads] =
     await Promise.all([
       SalesLead.countDocuments(unassignedQuery()),
       SalesLead.countDocuments(unassignedQuery({ from: today, to: today })),
@@ -90,31 +101,49 @@ async function getUnassignedNewLeads({ range, from, to, source }) {
       SalesLead.countDocuments(unassignedQuery({ ...date, source: "manual" })),
       SalesLead.countDocuments(unassignedQuery({ source: "meta_sheet" })),
       SalesLead.countDocuments(unassignedQuery({ ...date, source: "meta_sheet" })),
-      SalesLead.find(unassignedQuery({ ...date, source }))
-        .populate("createdBy", "fullname email")
-        .sort({ importedAt: -1, createdAt: -1 })
-        .limit(2000)
-        .lean(),
+      getWebsiteSellerUnassigned({
+        from: wantSellers ? null : date.from,
+        to: wantSellers ? null : date.to,
+        includeList: wantSellers,
+        periods: {
+          today: { from: today, to: today },
+          last3: last3,
+          lastWeek: lastWeek,
+        },
+      }),
+      wantSellers
+        ? Promise.resolve([])
+        : SalesLead.find(unassignedQuery({ ...date, source }))
+            .populate("createdBy", "fullname email")
+            .sort({ importedAt: -1, createdAt: -1 })
+            .limit(2000)
+            .lean(),
     ]);
+
+  const sellerLeads = wantSellers ? sellerStats.leads || [] : leads;
 
   return {
     range: range || "all",
     source: source || "",
     from: resolved.from,
     to: resolved.to,
-    leads,
-    total: leads.length,
+    leads: sellerLeads,
+    total: sellerLeads.length,
     counts: {
-      all,
-      today: todayCount,
-      last3days: last3Count,
-      lastWeek: lastWeekCount,
+      all: all + (sellerStats.all || 0),
+      today: todayCount + (sellerStats.periodCounts?.today || 0),
+      last3days: last3Count + (sellerStats.periodCounts?.last3 || 0),
+      lastWeek: lastWeekCount + (sellerStats.periodCounts?.lastWeek || 0),
       sheetAll,
       sheet: sheetInRange,
       single: singleInRange,
       metaAll,
       meta: metaInRange,
-      filtered: leads.length,
+      sellerAll: sellerStats.unpaid || sellerStats.all || 0,
+      sellerPaid: sellerStats.paid || 0,
+      sellerUnpaid: sellerStats.unpaid || sellerStats.all || 0,
+      seller: sellerStats.inRange || 0,
+      filtered: sellerLeads.length,
     },
   };
 }
@@ -295,7 +324,8 @@ export async function GET(req) {
         source:
           sourceParam === "bulk_import" ||
           sourceParam === "manual" ||
-          sourceParam === "meta_sheet"
+          sourceParam === "meta_sheet" ||
+          sourceParam === "website_seller"
             ? sourceParam
             : "",
       });

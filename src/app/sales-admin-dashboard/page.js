@@ -29,6 +29,7 @@ export default function SalesAdminDashboard() {
   const [showAddEmployee, setShowAddEmployee] = useState(false);
   const [showBulkImport, setShowBulkImport] = useState(false);
   const [showImportDataHistory, setShowImportDataHistory] = useState(false);
+  const [importHistorySource, setImportHistorySource] = useState("");
   const [importHistoryRefreshKey, setImportHistoryRefreshKey] = useState(0);
   const [showRemarkModal, setShowRemarkModal] = useState(null);
   const [toast, setToast] = useState(null);
@@ -1177,7 +1178,10 @@ export default function SalesAdminDashboard() {
 
   {/* New Data History */}
   <button
-    onClick={() => setShowImportDataHistory(true)}
+    onClick={() => {
+      setImportHistorySource("");
+      setShowImportDataHistory(true);
+    }}
     className="flex items-center gap-2 px-6 py-3 rounded-2xl 
     bg-gradient-to-r from-cyan-500 to-blue-600 
     text-white font-semibold shadow-md hover:shadow-xl 
@@ -1187,6 +1191,24 @@ export default function SalesAdminDashboard() {
     {typeof stats?.unassignedLeads === "number" && (
       <span className="bg-white/20 px-2 py-0.5 rounded-full text-xs">
         {stats.unassignedLeads}
+      </span>
+    )}
+  </button>
+
+  <button
+    onClick={() => {
+      setImportHistorySource("website_seller");
+      setShowImportDataHistory(true);
+    }}
+    className="flex items-center gap-2 px-6 py-3 rounded-2xl 
+    bg-gradient-to-r from-indigo-500 to-violet-600 
+    text-white font-semibold shadow-md hover:shadow-xl 
+    hover:-translate-y-0.5 transition-all duration-200"
+  >
+    🏪 All Seller Leads
+    {typeof stats?.sellerUnpaidLeads === "number" && (
+      <span className="bg-white/20 px-2 py-0.5 rounded-full text-xs">
+        {stats.sellerUnpaidLeads}
       </span>
     )}
   </button>
@@ -1833,6 +1855,8 @@ export default function SalesAdminDashboard() {
                         className={`sales-table-row-hover transition ${
                           lead.source === "meta_sheet"
                             ? "bg-fuchsia-50"
+                            : lead.source === "website_seller"
+                              ? "bg-indigo-50"
                             : index % 2 === 0
                               ? "bg-white"
                               : "bg-gray-50/60"
@@ -1858,6 +1882,11 @@ export default function SalesAdminDashboard() {
                       <div className="flex flex-col gap-1">
                         <span>{lead.clientName}</span>
                         <MetaAdsBadge lead={lead} />
+                        {lead.source === "website_seller" ? (
+                          <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[9px] font-bold uppercase tracking-wide bg-indigo-600 text-white w-fit">
+                            All Seller
+                          </span>
+                        ) : null}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -2057,6 +2086,11 @@ export default function SalesAdminDashboard() {
                               {lead.clientName}
                             </p>
                             <MetaAdsBadge lead={lead} />
+                            {lead.source === "website_seller" ? (
+                              <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[9px] font-bold uppercase tracking-wide bg-indigo-600 text-white w-fit">
+                                All Seller
+                              </span>
+                            ) : null}
                           </div>
                           <p className="text-xs text-gray-500">
                             {lead.companyName || "-"}
@@ -2336,6 +2370,7 @@ export default function SalesAdminDashboard() {
         open={showImportDataHistory}
         onClose={() => setShowImportDataHistory(false)}
         employees={employees}
+        initialSource={importHistorySource}
         refreshKey={importHistoryRefreshKey}
         onAssignSuccess={(message) => {
           setToast({ type: "success", message });

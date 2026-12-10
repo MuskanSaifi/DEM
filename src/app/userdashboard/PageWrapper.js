@@ -16,6 +16,7 @@ import Supportperson from "./Supportperson";
 import { useSelector } from 'react-redux';
 import UserAggrement from "./UserAggrement";
 import Certificates from "./Certificates";
+import Help from "./Help";
 
 function DashboardPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
@@ -51,9 +52,14 @@ function DashboardPage() {
             &#9776;
           </button>
           <h1 className="text-lg mb-0">{activeContent}</h1>
+          <div className="seller-header-actions">
+            <button type="button" className="seller-header-add" onClick={() => setActiveContent("Add New Product")}>
+              + Add product
+            </button>
+          </div>
         </div>
         <div className="resdes-dynamic-content">
-          {activeContent === "Dashboard" && <Dashboard />}
+          {activeContent === "Dashboard" && <Dashboard onNavigate={setActiveContent} />}
           {activeContent === "Payments" && <Payments />}
           {activeContent === "User Profile" && <Userprofile />}
           {activeContent === "Business Profile" && <BusinessProfile />}
@@ -63,6 +69,7 @@ function DashboardPage() {
           {activeContent === "Recieved Enquiry" && <Enquiry />}
           {activeContent === "Support Person" && <Supportperson />}
           {activeContent === "Certificates" && <Certificates />}
+          {activeContent === "Help & Support" && <Help />}
          {activeContent === "Aggrement" && <UserAggrement user={user} />}
         </div>
       </div>

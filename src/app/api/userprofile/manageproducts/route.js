@@ -6,6 +6,7 @@ import Category from "@/models/Category";
 import SubCategory from "@/models/SubCategory";
 import User from "@/models/User";
 import { validateContent } from "@/middleware/contentValidation";
+import { sanitizeCustomSpecs, parseMoqQuantity } from "@/lib/productCustomSpecs";
 
 import cloudinary from "@/lib/cloudinary"; // Import Cloudinary config
 
@@ -95,10 +96,17 @@ export async function POST(req) {
       }, { status: 400 });
     }
 
-    // ✅ Validate Required Fields
-    if (!name || !minimumOrderQuantity || !Array.isArray(images) || images.length === 0) {
-      console.error("❌ Missing required fields:", { name, minimumOrderQuantity, images });
-      return NextResponse.json({ success: false, message: "Required fields are missing" }, { status: 400 });
+    // Name + at least one image. MOQ is optional (services / interior design may skip it).
+    const imageList = Array.isArray(images) ? images : [];
+    if (!name || !String(name).trim() || imageList.length === 0) {
+      const missing = [];
+      if (!name || !String(name).trim()) missing.push("name");
+      if (imageList.length === 0) missing.push("images");
+      console.error("❌ Missing required fields:", missing);
+      return NextResponse.json(
+        { success: false, message: `Required fields are missing: ${missing.join(", ")}` },
+        { status: 400 }
+      );
     }
 
     if (images.length > 6) {
@@ -211,8 +219,8 @@ for (const img of validImages) {
       productslug,
       price,
       currency,
-      minimumOrderQuantity,
-      moqUnit: moqUnit || "", // ✅ Ensure moqUnit is always included
+      minimumOrderQuantity: parseMoqQuantity(minimumOrderQuantity),
+      moqUnit: moqUnit || "",
       images: imageUrls.map(({ url, public_id }) => ({ url, public_id })),
       country: normalizedCountry,
       state: normalizedState,
@@ -226,6 +234,7 @@ for (const img of validImages) {
         ...specifications,
         foldable:
           specifications.foldable === "Yes" || specifications.foldable === true,
+        customSpecs: sanitizeCustomSpecs(specifications.customSpecs),
       },
       tradeShopping: {
         sellingPriceType: finalSellingPriceType, // Use the validated/defaulted type

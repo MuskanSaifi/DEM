@@ -5,6 +5,7 @@ import connectdb from "@/lib/dbConnect";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { materializeWebsiteSellerLeads } from "@/lib/websiteSellerLeads";
 
 async function verifyAdmin(req) {
   try {
@@ -83,12 +84,11 @@ export async function POST(req) {
       );
     }
 
-    // Check how many leads actually exist
-    const existingLeadsCount = await SalesLead.countDocuments({
-      _id: { $in: validLeadIds },
-    });
+    const resolvedLeadIds = shouldUnassign
+      ? validLeadIds
+      : await materializeWebsiteSellerLeads(validLeadIds, admin.id);
 
-    if (existingLeadsCount === 0) {
+    if (!resolvedLeadIds.length) {
       return NextResponse.json(
         { success: false, message: "No valid leads found to assign" },
         { status: 404 }
@@ -97,7 +97,7 @@ export async function POST(req) {
 
     const now = new Date();
     const result = await SalesLead.updateMany(
-      { _id: { $in: validLeadIds } },
+      { _id: { $in: resolvedLeadIds } },
       shouldUnassign
         ? {
             $set: {
@@ -128,7 +128,7 @@ export async function POST(req) {
     }
 
     // Fetch updated leads
-    const leads = await SalesLead.find({ _id: { $in: validLeadIds } })
+    const leads = await SalesLead.find({ _id: { $in: resolvedLeadIds } })
       .populate("assignedTo", "fullname email")
       .populate("createdBy", "fullname email");
 
@@ -136,11 +136,11 @@ export async function POST(req) {
       {
         success: true,
         message: shouldUnassign
-          ? `${result.modifiedCount} of ${validLeadIds.length} leads unassigned — New Data me wapas aa gayi`
-          : `${result.modifiedCount} of ${validLeadIds.length} leads assigned successfully`,
+          ? `${result.modifiedCount} of ${resolvedLeadIds.length} leads unassigned — New Data me wapas aa gayi`
+          : `${result.modifiedCount} of ${resolvedLeadIds.length} leads assigned successfully`,
         leads,
         modifiedCount: result.modifiedCount,
-        totalRequested: validLeadIds.length,
+        totalRequested: resolvedLeadIds.length,
       },
       { status: 200 }
     );

@@ -33,6 +33,13 @@ function SourceBadge({ source }) {
       </span>
     );
   }
+  if (source === "website_seller") {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+        All Seller
+      </span>
+    );
+  }
   if (source === "bulk_import") {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
@@ -49,13 +56,24 @@ function SourceBadge({ source }) {
 
 function addedByLabel(lead) {
   if (lead?.source === "meta_sheet") return "Meta Leads";
+  if (lead?.source === "website_seller") return "All Seller";
   if (lead?.createdBy?.fullname) return lead.createdBy.fullname;
   if (lead?.source === "bulk_import") return "Admin · Sheet";
   return "Admin";
 }
 
+function isPaidWebsiteSeller(lead) {
+  if (lead?.source !== "website_seller") return false;
+  return lead.sellerPayment === "paid" || lead.paymentStatus === "paid";
+}
+
+function sellerPaymentLabel(lead) {
+  return isPaidWebsiteSeller(lead) ? "paid" : "unpaid";
+}
+
 function addedByKey(lead) {
   if (lead?.source === "meta_sheet") return "meta-sheet";
+  if (lead?.source === "website_seller") return "all-seller";
   if (lead?.createdBy?._id) return String(lead.createdBy._id);
   if (lead?.source === "bulk_import") return "admin-sheet";
   return "admin";
@@ -299,6 +317,7 @@ export default function ImportDataHistory({
   employees,
   onAssignSuccess,
   refreshKey = 0,
+  initialSource = "",
 }) {
   const [tab, setTab] = useState("unassigned");
   const [range, setRange] = useState("today");
@@ -315,6 +334,10 @@ export default function ImportDataHistory({
     single: 0,
     metaAll: 0,
     meta: 0,
+    sellerAll: 0,
+    sellerPaid: 0,
+    sellerUnpaid: 0,
+    seller: 0,
     filtered: 0,
   });
   const [unassignedLeads, setUnassignedLeads] = useState([]);
@@ -338,6 +361,7 @@ export default function ImportDataHistory({
   const [error, setError] = useState("");
   const [tableSearch, setTableSearch] = useState("");
   const [addedByFilter, setAddedByFilter] = useState("");
+  const [sellerPaymentFilter, setSellerPaymentFilter] = useState("unpaid");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const token =
@@ -373,6 +397,10 @@ export default function ImportDataHistory({
             single: 0,
             metaAll: 0,
             meta: 0,
+            sellerAll: 0,
+            sellerPaid: 0,
+            sellerUnpaid: 0,
+            seller: 0,
             filtered: 0,
           }
         );
@@ -465,8 +493,9 @@ export default function ImportDataHistory({
   useEffect(() => {
     if (!open) return;
     setTab("unassigned");
-    setRange("today");
-    setSourceFilter("");
+    setRange(initialSource === "website_seller" ? "all" : "today");
+    setSourceFilter(initialSource || "");
+    setSellerPaymentFilter("unpaid");
     setCustomFrom("");
     setCustomTo("");
     setSelectedEmployee(null);
@@ -482,7 +511,7 @@ export default function ImportDataHistory({
     setAssignTo("");
     setEmployeeSearch("");
     setError("");
-  }, [open, refreshKey]);
+  }, [open, refreshKey, initialSource]);
 
   useEffect(() => {
     if (!open) return;
@@ -540,6 +569,11 @@ export default function ImportDataHistory({
     if (tab === "unassigned" && addedByFilter) {
       list = list.filter((l) => addedByKey(l) === addedByFilter);
     }
+    if (tab === "unassigned" && sourceFilter === "website_seller" && sellerPaymentFilter !== "all") {
+      list = list.filter((l) =>
+        sellerPaymentFilter === "paid" ? isPaidWebsiteSeller(l) : !isPaidWebsiteSeller(l)
+      );
+    }
     const q = tableSearch.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
@@ -552,16 +586,18 @@ export default function ImportDataHistory({
         (l.product || "").toLowerCase().includes(q) ||
         (l.platform || "").toLowerCase().includes(q) ||
         (l.address || "").toLowerCase().includes(q) ||
+        (l.remark || "").toLowerCase().includes(q) ||
         (l.sheetFeedback || "").toLowerCase().includes(q) ||
+        sellerPaymentLabel(l).includes(q) ||
         addedByLabel(l).toLowerCase().includes(q)
     );
-  }, [visibleLeads, tableSearch, tab, addedByFilter]);
+  }, [visibleLeads, tableSearch, tab, addedByFilter, sourceFilter, sellerPaymentFilter]);
 
   const selectableLeads = useMemo(
     () =>
       tab === "employee"
         ? filteredLeads
-        : filteredLeads.filter((l) => !l.assignedTo),
+        : filteredLeads.filter((l) => !l.assignedTo && !isPaidWebsiteSeller(l)),
     [filteredLeads, tab]
   );
 
@@ -577,6 +613,14 @@ export default function ImportDataHistory({
 
   const handleAssign = async () => {
     if (!assignTo || selectedLeadIds.length === 0) return;
+    const assignableIds = selectedLeadIds.filter((id) => {
+      const lead = filteredLeads.find((l) => l._id === id) || unassignedLeads.find((l) => l._id === id);
+      return !isPaidWebsiteSeller(lead);
+    });
+    if (assignableIds.length === 0) {
+      setError("Paid sellers assign nahi hote. Unpaid select karein.");
+      return;
+    }
     setAssigning(true);
     setError("");
     try {
@@ -587,7 +631,7 @@ export default function ImportDataHistory({
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          leadIds: selectedLeadIds,
+          leadIds: assignableIds,
           assignedTo: assignTo,
         }),
       });
@@ -595,7 +639,7 @@ export default function ImportDataHistory({
       if (data.success) {
         const assignedName =
           employees.find((e) => e._id === assignTo)?.fullname || "salesperson";
-        const count = selectedLeadIds.length;
+        const count = assignableIds.length;
         setSelectedLeadIds([]);
         setAssignTo("");
         setEmployeeSearch("");
@@ -770,6 +814,7 @@ export default function ImportDataHistory({
                     {range === "week" && "Last week"}
                     {range === "custom" && "Calendar"}
                     {sourceFilter === "meta_sheet" && " · Meta Leads"}
+                    {sourceFilter === "website_seller" && " · All Seller"}
                     {sourceFilter === "bulk_import" && " · Sheet Import"}
                     {sourceFilter === "manual" && " · Single"}
                     {addedByFilter &&
@@ -899,6 +944,22 @@ export default function ImportDataHistory({
                 <button
                   type="button"
                   onClick={() => {
+                    setSourceFilter("website_seller");
+                    setAddedByFilter("");
+                    setSellerPaymentFilter("unpaid");
+                    setSelectedLeadIds([]);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                    sourceFilter === "website_seller"
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-indigo-50 text-indigo-800 border-indigo-200 hover:border-indigo-400"
+                  }`}
+                >
+                  All Seller ({counts.sellerAll || counts.seller || 0})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setSourceFilter("manual");
                     setAddedByFilter("");
                     setSelectedLeadIds([]);
@@ -916,12 +977,69 @@ export default function ImportDataHistory({
                     {counts.metaAll} unassigned Meta Leads{counts.metaAll === 1 ? "" : ""} total
                   </span>
                 )}
+                {(counts.sellerAll || 0) > 0 && sourceFilter !== "website_seller" && (
+                  <span className="text-xs text-indigo-700">
+                    {counts.sellerAll} unassigned All Seller{counts.sellerAll === 1 ? "" : ""} total
+                  </span>
+                )}
                 {(counts.sheetAll || 0) > 0 && sourceFilter !== "bulk_import" && (
                   <span className="text-xs text-emerald-700">
                     {counts.sheetAll} unassigned sheet lead{counts.sheetAll === 1 ? "" : "s"} total
                   </span>
                 )}
               </div>
+              {sourceFilter === "website_seller" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
+                    Payment
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSellerPaymentFilter("unpaid");
+                      setSelectedLeadIds([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      sellerPaymentFilter === "unpaid"
+                        ? "bg-amber-600 text-white border-amber-600"
+                        : "bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400"
+                    }`}
+                  >
+                    Unpaid ({counts.sellerUnpaid || counts.sellerAll || 0})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSellerPaymentFilter("paid");
+                      setSelectedLeadIds([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      sellerPaymentFilter === "paid"
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400"
+                    }`}
+                  >
+                    Paid ({counts.sellerPaid || 0})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSellerPaymentFilter("all");
+                      setSelectedLeadIds([]);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      sellerPaymentFilter === "all"
+                        ? "bg-gray-800 text-white border-gray-800"
+                        : "bg-white text-gray-600 border-gray-200 hover:border-gray-400"
+                    }`}
+                  >
+                    All Paid/Unpaid ({(counts.sellerUnpaid || 0) + (counts.sellerPaid || 0)})
+                  </button>
+                  <span className="text-xs text-gray-500">
+                    Paid sellers assign nahi hote
+                  </span>
+                </div>
+              )}
               {addedByOptions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 max-h-24 overflow-y-auto">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">
@@ -966,14 +1084,17 @@ export default function ImportDataHistory({
                 {" "}unassigned lead{filteredLeads.length === 1 ? "" : "s"}
                 {sourceFilter === "bulk_import" && " from admin sheet import"}
                 {sourceFilter === "meta_sheet" && " from Meta Leads Google Sheet"}
+                {sourceFilter === "website_seller" && sellerPaymentFilter === "paid" && " from All Seller · Paid (assign nahi hoga)"}
+                {sourceFilter === "website_seller" && sellerPaymentFilter === "unpaid" && " from All Seller · Unpaid"}
+                {sourceFilter === "website_seller" && sellerPaymentFilter === "all" && " from All Seller · Paid/Unpaid"}
                 {sourceFilter === "manual" && " added one-by-one"}
-                {range === "today" && " · today"}
-                {range === "3days" && " · last 3 days"}
-                {range === "week" && " · last 7 days"}
-                {range === "custom" && customFrom && customTo && (
+                {sourceFilter !== "website_seller" && range === "today" && " · today"}
+                {sourceFilter !== "website_seller" && range === "3days" && " · last 3 days"}
+                {sourceFilter !== "website_seller" && range === "week" && " · last 7 days"}
+                {sourceFilter !== "website_seller" && range === "custom" && customFrom && customTo && (
                   <> · {formatDisplayDate(customFrom)} to {formatDisplayDate(customTo)}</>
                 )}
-                {range === "all" && " · all unassigned"}
+                {(sourceFilter === "website_seller" || range === "all") && " · all unassigned"}
                 {addedByFilter && (
                   <>
                     {" · added by "}
@@ -1014,23 +1135,29 @@ export default function ImportDataHistory({
                   <span className="text-5xl block mb-3">
                     {sourceFilter === "meta_sheet"
                       ? "📣"
-                      : sourceFilter === "bulk_import"
-                        ? "📄"
-                        : "✨"}
+                      : sourceFilter === "website_seller"
+                        ? "🏪"
+                        : sourceFilter === "bulk_import"
+                          ? "📄"
+                          : "✨"}
                   </span>
                   <p className="text-gray-600 font-medium">
                     {sourceFilter === "meta_sheet"
                       ? "Is period mein koi unassigned Meta Leads nahi hai"
-                      : sourceFilter === "bulk_import"
-                        ? "Is period mein koi unassigned sheet import nahi hai"
-                        : "Is period mein koi unassigned new lead nahi hai"}
+                      : sourceFilter === "website_seller"
+                        ? "Koi unassigned All Seller nahi hai"
+                        : sourceFilter === "bulk_import"
+                          ? "Is period mein koi unassigned sheet import nahi hai"
+                          : "Is period mein koi unassigned new lead nahi hai"}
                   </p>
                   <p className="text-sm text-gray-400 mt-1 max-w-md mx-auto">
                     {sourceFilter === "meta_sheet"
                       ? "Google sheet Apps Script se sync hone ke baad Meta Leads yahan aayengi."
-                      : sourceFilter === "bulk_import"
-                        ? "Bulk Import mein Assign to Employee Unassigned chhod kar sheet upload karein — woh yahan Sheet Import ki tarah dikhengi."
-                        : "Today / Last 3 days / Last week / Calendar se dusra filter try karein"}
+                      : sourceFilter === "website_seller"
+                        ? "Jo sellers already kisi employee ko assign ho chuke hain woh yahan nahi aate."
+                        : sourceFilter === "bulk_import"
+                          ? "Bulk Import mein Assign to Employee Unassigned chhod kar sheet upload karein — woh yahan Sheet Import ki tarah dikhengi."
+                          : "Today / Last 3 days / Last week / Calendar se dusra filter try karein"}
                   </p>
                 </div>
               ) : (
@@ -1061,6 +1188,12 @@ export default function ImportDataHistory({
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Company</th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Mobile</th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Product</th>
+                      {sourceFilter === "website_seller" ? (
+                        <>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Payment</th>
+                          <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Remark</th>
+                        </>
+                      ) : null}
                       <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Source</th>
                       <th
                         className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase"
@@ -1080,6 +1213,8 @@ export default function ImportDataHistory({
                             ? "bg-indigo-50/40"
                             : lead.source === "meta_sheet"
                               ? "bg-fuchsia-50"
+                              : lead.source === "website_seller"
+                                ? "bg-indigo-50/70"
                               : lead.source === "bulk_import"
                                 ? "bg-emerald-50/50"
                                 : ""
@@ -1089,7 +1224,10 @@ export default function ImportDataHistory({
                           <input
                             type="checkbox"
                             checked={selectedLeadIds.includes(lead._id)}
+                            disabled={isPaidWebsiteSeller(lead)}
+                            title={isPaidWebsiteSeller(lead) ? "Paid seller assign nahi hota" : undefined}
                             onChange={(e) => {
+                              if (isPaidWebsiteSeller(lead)) return;
                               if (e.target.checked) {
                                 setSelectedLeadIds((prev) => [...prev, lead._id]);
                               } else {
@@ -1098,7 +1236,7 @@ export default function ImportDataHistory({
                                 );
                               }
                             }}
-                            className="rounded"
+                            className="rounded disabled:opacity-40"
                           />
                         </td>
                         <td className="px-3 py-1.5 text-sm font-medium text-gray-900">
@@ -1107,6 +1245,11 @@ export default function ImportDataHistory({
                               {lead.clientName}
                             </span>
                             <MetaAdsBadge lead={lead} />
+                            {lead.source === "website_seller" ? (
+                              <span className="inline-flex items-center px-1.5 py-0 rounded-full text-[9px] font-bold uppercase tracking-wide bg-indigo-600 text-white whitespace-nowrap">
+                                All Seller
+                              </span>
+                            ) : null}
                           </div>
                         </td>
                         <td className="px-3 py-1.5 text-sm text-gray-600 truncate max-w-[140px]">
@@ -1118,6 +1261,24 @@ export default function ImportDataHistory({
                         <td className="px-3 py-1.5 text-sm text-gray-600 truncate max-w-[160px]" title={lead.address || lead.product || ""}>
                           {lead.product || "—"}
                         </td>
+                        {sourceFilter === "website_seller" ? (
+                          <>
+                            <td className="px-3 py-1.5">
+                              <span
+                                className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${
+                                  isPaidWebsiteSeller(lead)
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-amber-100 text-amber-800"
+                                }`}
+                              >
+                                {isPaidWebsiteSeller(lead) ? "Paid" : "Unpaid"}
+                              </span>
+                            </td>
+                            <td className="px-3 py-1.5 text-sm text-gray-600 truncate max-w-[140px]" title={lead.remark || ""}>
+                              {lead.remark || "—"}
+                            </td>
+                          </>
+                        ) : null}
                         <td className="px-3 py-1.5 text-sm">
                           <div className="flex items-center gap-1 flex-wrap">
                             <SourceBadge source={lead.source} />
@@ -1132,6 +1293,10 @@ export default function ImportDataHistory({
                           {lead.source === "meta_sheet" ? (
                             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">
                               Meta Leads
+                            </span>
+                          ) : lead.source === "website_seller" ? (
+                            <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800">
+                              All Seller
                             </span>
                           ) : lead.source === "bulk_import" && !lead.createdBy?.fullname ? (
                             <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-white">

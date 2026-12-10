@@ -1,5 +1,5 @@
 // src/app/userdashboard/Addproducts.js
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
 import { Tab, Nav } from "react-bootstrap";
@@ -8,6 +8,13 @@ import { useRouter } from "next/navigation";
 import { IndianLocation } from "./Indianlocation";
 import { MOQ_UNIT_OPTIONS } from "@/lib/moqUnits";
 import ProductImageManager from "@/components/ProductImageManager";
+import {
+  sanitizeCustomSpecs,
+  parseMoqQuantity,
+  getSpecProfile,
+  emptyCustomSpecsFor,
+} from "@/lib/productCustomSpecs";
+import CategorySpecFields from "@/components/product/CategorySpecFields";
 
 
 // Slug generator function
@@ -46,6 +53,7 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
 
     // category
     const [selectedCategory, setSelectedCategory] = useState([]);
+    const [activeTab, setActiveTab] = useState("basicDetails");
 
     // Products
         const [product, setProduct] = useState({
@@ -115,7 +123,8 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
                 installationType: "",
                 otherMaterial: "",
                 coverMaterial: "",
-                foldable: ""
+                foldable: "",
+                customSpecs: [{ label: "", value: "" }],
             },
 
         // ✅ Trade Shopping (Updated for Slab Pricing)
@@ -212,6 +221,38 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
 
     const [loading, setLoading] = useState(false);
 
+    const selectedCat = useMemo(
+      () => selectedCategory.find((c) => c._id === product.category) || null,
+      [selectedCategory, product.category]
+    );
+    const selectedSub = useMemo(
+      () => selectedCat?.subcategories?.find((s) => s._id === product.subCategory) || null,
+      [selectedCat, product.subCategory]
+    );
+    const categoryLabel = [selectedCat?.name, selectedSub?.name].filter(Boolean).join(" · ");
+    const specProfile = useMemo(
+      () => getSpecProfile(selectedCat?.name || "", selectedSub?.name || ""),
+      [selectedCat?.name, selectedSub?.name]
+    );
+
+    useEffect(() => {
+      if (!product.category) return;
+      setProduct((prev) => {
+        const filled = (prev.specifications.customSpecs || []).some((row) =>
+          String(row.value || "").trim()
+        );
+        if (filled) return prev;
+        return {
+          ...prev,
+          specifications: {
+            ...prev.specifications,
+            productType: prev.specifications.productType || selectedSub?.name || selectedCat?.name || "",
+            customSpecs: emptyCustomSpecsFor(selectedCat?.name || "", selectedSub?.name || ""),
+          },
+        };
+      });
+    }, [product.category, product.subCategory, selectedCat?.name, selectedSub?.name]);
+
     // Handle form field changes
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -266,6 +307,45 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
         }));
       };
       
+      const customSpecs = Array.isArray(product.specifications?.customSpecs)
+        ? product.specifications.customSpecs
+        : [{ label: "", value: "" }];
+
+      const updateCustomSpec = (index, key, value) => {
+        const next = customSpecs.map((row, i) =>
+          i === index ? { ...row, [key]: value } : row
+        );
+        setProduct((prev) => ({
+          ...prev,
+          specifications: { ...prev.specifications, customSpecs: next },
+        }));
+      };
+
+      const addCustomSpec = (label = "") => {
+        const exists = customSpecs.some(
+          (row) => (row.label || "").trim().toLowerCase() === label.trim().toLowerCase() && label
+        );
+        if (exists) return;
+        setProduct((prev) => ({
+          ...prev,
+          specifications: {
+            ...prev.specifications,
+            customSpecs: [...customSpecs, { label, value: "" }],
+          },
+        }));
+      };
+
+      const removeCustomSpec = (index) => {
+        const next = customSpecs.filter((_, i) => i !== index);
+        setProduct((prev) => ({
+          ...prev,
+          specifications: {
+            ...prev.specifications,
+            customSpecs: next.length ? next : [{ label: "", value: "" }],
+          },
+        }));
+      };
+
       const removeSlab = (index) => {
         const updatedSlabs = product.tradeShopping.slabPricing.filter((_, i) => i !== index);
         setProduct((prev) => ({
@@ -291,11 +371,6 @@ const handleSubmit = async (e) => {
     return;
   }
 
-  // ✅ Validate moqUnit
-  if (!product.moqUnit || product.moqUnit.trim() === "") {
-    toast.error("Please select MOQ Unit (e.g., Kilogram, Piece, etc.).");
-    return;
-  }
     setLoading(true);
 
     try {
@@ -309,7 +384,8 @@ const handleSubmit = async (e) => {
         const formattedProduct = {
             ...product,
             // ✅ Explicitly include moqUnit to ensure it's saved
-            moqUnit: product.moqUnit || "",
+            moqUnit: product.moqUnit || "Unit",
+            minimumOrderQuantity: parseMoqQuantity(product.minimumOrderQuantity) || 1,
             images: product?.images.map((img) => ({ url: img })),  // ✅ Convert strings to objects
             specifications: {
                 ...product.specifications,
@@ -318,6 +394,7 @@ const handleSubmit = async (e) => {
                     ? product.specifications.metalsType
                     : [],
                 foldable: product.specifications.foldable === "Yes",
+                customSpecs: sanitizeCustomSpecs(product.specifications.customSpecs),
             },
             tradeInformation: {
                 ...product.tradeInformation,
@@ -423,7 +500,8 @@ const handleSubmit = async (e) => {
                     installationType: "",
                     otherMaterial: "",
                     coverMaterial: "",
-                    foldable: ""
+                    foldable: "",
+                    customSpecs: [{ label: "", value: "" }],
                 },
                 tradeShopping: {
                     brandName: "",
@@ -453,7 +531,7 @@ const handleSubmit = async (e) => {
             // Redirect to My Products page
             setTimeout(() => {
                 router.push("/userdashboard?activeTab=My Product");
-            }, 1500);
+            }, 400);
         } else {
             toast.error(`${response.data.message || "Failed to create product."}`);
         }
@@ -475,30 +553,51 @@ const handleSubmit = async (e) => {
     }
 };  
 
+    const STEPS = [
+      { key: "basicDetails", label: "Basics", n: 1 },
+      { key: "description", label: "Description", n: 2 },
+      { key: "specifications", label: "Specs", n: 3 },
+      { key: "tradeShopping", label: "Trade", n: 4 },
+    ];
+
     return (
-        <div className="container mt-4">
-            <Tab.Container defaultActiveKey="basicDetails">
-                <Nav variant="tabs" className="mb-3">
-                    <Nav.Item>
-                        <Nav.Link eventKey="basicDetails">Basic Details</Nav.Link>
-                    </Nav.Item>
-                    <Nav.Item>
-                        <Nav.Link eventKey="description">Description</Nav.Link>
-                    </Nav.Item>
-                    <Nav.Item>
-                        <Nav.Link eventKey="specifications">Specifications</Nav.Link>
-                    </Nav.Item>
-                    <Nav.Item>
-                        <Nav.Link eventKey="tradeShopping">Trade Shopping</Nav.Link>
-                    </Nav.Item>
+        <div className="max-w-4xl mx-auto mt-4 mb-10 px-3">
+            <div className="mb-5">
+              <h2 className="text-2xl font-bold text-gray-900">Add product</h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Category choose karo — specifications usi hisaab se khulenge.
+              </p>
+            </div>
+            <Tab.Container activeKey={activeTab} onSelect={(k) => k && setActiveTab(k)}>
+                <Nav className="flex gap-2 mb-5 overflow-x-auto pb-1 border-0">
+                    {STEPS.map((step) => {
+                      const active = activeTab === step.key;
+                      return (
+                        <Nav.Item key={step.key}>
+                          <Nav.Link
+                            eventKey={step.key}
+                            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold no-underline border ${
+                              active
+                                ? "bg-[#6D4AAE] text-white border-[#6D4AAE]"
+                                : "bg-white text-gray-600 border-gray-200 hover:border-[#6D4AAE]"
+                            }`}
+                          >
+                            <span className={`w-6 h-6 rounded-full text-xs flex items-center justify-center ${
+                              active ? "bg-white text-[#6D4AAE]" : "bg-gray-100 text-gray-500"
+                            }`}>{step.n}</span>
+                            {step.label}
+                          </Nav.Link>
+                        </Nav.Item>
+                      );
+                    })}
                 </Nav>
 
                 <Tab.Content>
                     {/* Basic Details */}
                     <Tab.Pane eventKey="basicDetails">
-                        <div className="bg-white p-4 rounded-lg max-w-[100%]">
-                            <div className="mb-3">
-                                <label className="text-gray-600 text-sm">Product Name</label>
+                        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+                            <div className="mb-4">
+                                <label className="text-gray-700 text-sm font-medium">Product Name</label>
                                 <div className="relative mt-2 text-gray-500">
                                     <input
                                         type="text"
@@ -510,31 +609,25 @@ const handleSubmit = async (e) => {
                                     />
                                 </div>
                             </div>
-                            <div className="mb-3">
-  <label className="text-gray-600 text-sm">Product Slug</label>
-  <div className="relative mt-2 text-gray-500">
-    <input
-      type="text"
-      className="w-full pl-3 pr-3 py-2 appearance-none bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-      name="productslug"
-      value={product.productslug}
-      onChange={handleChange}
-      required
-      readOnly
-      disabled
-    />
-  </div>
-</div>
-                            <div className="mb-3 flex gap-4">
+                            {product.productslug ? (
+                              <p className="text-xs text-gray-400 mb-4">URL: {product.productslug}</p>
+                            ) : null}
+                            <div className="mb-4 flex flex-col sm:flex-row gap-4">
                                 {/* Category Dropdown */}
-                                <div className="w-1/2">
-                                    <label className="text-gray-600 text-sm">Category</label>
+                                <div className="sm:w-1/2">
+                                    <label className="text-gray-700 text-sm font-medium">Category</label>
                                     <div className="relative mt-2 text-gray-500">
                                         <select
-                                            className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
+                                            className="w-full pl-3 pr-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] shadow-sm rounded-xl"
                                             id="product-category"
                                             value={product.category}
-                                            onChange={(e) => setProduct({ ...product, category: e.target.value })}
+                                            onChange={(e) =>
+                                              setProduct((prev) => ({
+                                                ...prev,
+                                                category: e.target.value,
+                                                subCategory: "",
+                                              }))
+                                            }
                                             required
                                         >
                                             <option value="">Select Category</option>
@@ -548,8 +641,8 @@ const handleSubmit = async (e) => {
                                 </div>
 
                                 {/* Subcategory Dropdown */}
-                                <div className="w-1/2">
-                                    <label className="text-gray-600 text-sm">Subcategory</label>
+                                <div className="sm:w-1/2">
+                                    <label className="text-gray-700 text-sm font-medium">Subcategory</label>
                                     <div className="relative mt-2 text-gray-500">
                                         <select
                                             className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
@@ -605,9 +698,9 @@ const handleSubmit = async (e) => {
                                     </div>
                                 </div>
 
-                                {/* MOQ Section */}
+                                {specProfile.showMoq !== false ? (
                                 <div className="w-1/2">
-                                    <label className="text-gray-600 text-sm">Minimum Order Quantity</label>
+                                    <label className="text-gray-700 text-sm font-medium">Minimum Order Quantity <span className="text-gray-400 font-normal">(optional)</span></label>
                                     <div className="relative mt-2 text-gray-500">
                                         {/* MOQ Input Field */}
                                         <input
@@ -616,7 +709,8 @@ const handleSubmit = async (e) => {
                                             name="minimumOrderQuantity"
                                             value={product.minimumOrderQuantity}
                                             onChange={handleChange}
-                                            required
+                                            min="0"
+                                            placeholder="Skip if not applicable"
                                         />
                                         {/* Unit Dropdown on the Right */}
                                         <div className="absolute inset-y-0 right-3 my-auto flex items-center border-l pl-2">
@@ -625,7 +719,6 @@ const handleSubmit = async (e) => {
                                                 name="moqUnit"
                                                 value={product.moqUnit || ""}
                                                 onChange={handleChange}
-                                                required
                                             >
   <option value="">Select Unit</option>
   {MOQ_UNIT_OPTIONS.map((opt) => (
@@ -638,6 +731,13 @@ const handleSubmit = async (e) => {
                                         </div>
                                     </div>
                                 </div>
+                                ) : (
+                                <div className="w-1/2 flex items-end">
+                                  <p className="text-sm text-gray-500 bg-violet-50 border border-violet-100 rounded-xl px-3 py-2.5">
+                                    Service listing — quantity ki zaroorat nahi.
+                                  </p>
+                                </div>
+                                )}
                             </div>
 
                             <ProductImageManager
@@ -647,14 +747,11 @@ const handleSubmit = async (e) => {
                                 label="Product Images"
                             />
 
-                    <div>
-  
-
-  {/* Country Dropdown */}
-<div className="mb-3">
-  <label className="text-gray-600 text-sm">Country</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+  <div>
+  <label className="text-gray-700 text-sm font-medium">Country</label>
   <select
-    className="w-full pl-3 pr-3 py-2 appearance-none bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
+    className="w-full mt-2 pl-3 pr-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] shadow-sm rounded-xl"
     value={product.country}
     onChange={handleCountryChange}
   >
@@ -666,12 +763,10 @@ const handleSubmit = async (e) => {
     ))}
   </select>
 </div>
-
-{/* State Dropdown */}
-<div className="mb-3">
-  <label className="text-gray-600 text-sm">State</label>
+<div>
+  <label className="text-gray-700 text-sm font-medium">State</label>
   <select
-    className="w-full pl-3 pr-3 py-2 appearance-none bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
+    className="w-full mt-2 pl-3 pr-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] shadow-sm rounded-xl"
     value={product.state}
     onChange={handleStateChange}
     disabled={!product.country}
@@ -684,12 +779,10 @@ const handleSubmit = async (e) => {
     ))}
   </select>
 </div>
-
-{/* City Dropdown */}
-<div className="mb-3">
-  <label className="text-gray-600 text-sm">City</label>
+<div>
+  <label className="text-gray-700 text-sm font-medium">City</label>
   <select
-    className="w-full pl-3 pr-3 py-2 appearance-none bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
+    className="w-full mt-2 pl-3 pr-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] shadow-sm rounded-xl"
     value={product.city}
     onChange={handleCityChange}
     disabled={!product.state}
@@ -703,511 +796,80 @@ const handleSubmit = async (e) => {
   </select>
 </div>
     </div>
-
+                            <div className="flex justify-end mt-6">
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab("description")}
+                                className="px-5 py-2.5 rounded-xl bg-[#6D4AAE] text-white text-sm font-semibold"
+                              >
+                                Next: Description
+                              </button>
+                            </div>
                         </div>
                     </Tab.Pane>
 
                     {/* Description */}
                     <Tab.Pane eventKey="description">
-                        <div className="mb-3">
-                            <label className="text-gray-600 text-sm">Description</label>
-                            <textarea className="form-control" name="description" value={product.description} onChange={handleChange}></textarea>
+                        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+                            <label className="text-gray-700 text-sm font-medium">Description</label>
+                            <textarea
+                              className="w-full mt-2 min-h-[160px] px-3 py-3 border border-gray-200 rounded-xl focus:border-[#6D4AAE] outline-none text-sm"
+                              name="description"
+                              placeholder="Buyers ko product / service clearly samjhao…"
+                              value={product.description}
+                              onChange={handleChange}
+                            />
+                            <div className="flex justify-between mt-6">
+                              <button type="button" onClick={() => setActiveTab("basicDetails")} className="px-4 py-2.5 rounded-xl border text-sm">
+                                Back
+                              </button>
+                              <button type="button" onClick={() => setActiveTab("specifications")} className="px-5 py-2.5 rounded-xl bg-[#6D4AAE] text-white text-sm font-semibold">
+                                Next: Specs
+                              </button>
+                            </div>
                         </div>
                     </Tab.Pane>
 
                     {/* Specifications */}
                     <Tab.Pane eventKey="specifications">
-                        <div className="bg-white p-4 rounded-lg w-full">
-                            <h3 className="text-lg font-semibold text-gray-700 mb-4">Product Specifications</h3>
-
-                            {/* Grid Layout for 2 Columns */}
-                            <div className="grid grid-cols-2 gap-4">
-                                {/* Product Type */}
-                                <div>
-                                    <label className="text-gray-600 text-sm">Product Type</label>
-                                    <select
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="productType"
-                                        value={product.specifications.productType}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        required
-                                    >
-                                   <option value="">Select Product Type</option>
-
-{/* <!-- Industrial Products --> */}
-<option value="Industrial Machinery">Industrial Machinery</option>
-<option value="Tools & Equipment">Tools & Equipment</option>
-<option value="Electrical Goods">Electrical Goods</option>
-<option value="Electronic Components">Electronic Components</option>
-<option value="Power & Energy">Power & Energy</option>
-<option value="Construction Equipment">Construction Equipment</option>
-<option value="Hydraulics & Pneumatics">Hydraulics & Pneumatics</option>
-
-{/* <!-- Home & Furniture --> */}
-<option value="Furniture">Furniture</option>
-<option value="Home Decor">Home Decor</option>
-<option value="Lighting Products">Lighting Products</option>
-<option value="Kitchenware & Cookware">Kitchenware & Cookware</option>
-<option value="Bathroom Accessories">Bathroom Accessories</option>
-<option value="Home Appliances">Home Appliances</option>
-
-{/* <!-- Fashion & Apparel --> */}
-<option value="Men Clothing">Men Clothing</option>
-<option value="Women Clothing">Women Clothing</option>
-<option value="Kids Wear">Kids Wear</option>
-<option value="Footwear">Footwear</option>
-<option value="Bags & Luggage">Bags & Luggage</option>
-<option value="Textiles & Fabrics">Textiles & Fabrics</option>
-<option value="Fashion Accessories">Fashion Accessories</option>
-
-{/* <!-- Food & Agriculture --> */}
-<option value="Food & Beverages">Food & Beverages</option>
-<option value="Spices & Condiments">Spices & Condiments</option>
-<option value="Fruits & Vegetables">Fruits & Vegetables</option>
-<option value="Dairy Products">Dairy Products</option>
-<option value="Agricultural Equipment">Agricultural Equipment</option>
-<option value="Seeds & Fertilizers">Seeds & Fertilizers</option>
-
-{/* <!-- Chemicals & Minerals --> */}
-<option value="Chemicals">Chemicals</option>
-<option value="Pharmaceutical Raw Materials">Pharmaceutical Raw Materials</option>
-<option value="Fertilizers & Pesticides">Fertilizers & Pesticides</option>
-<option value="Metals & Minerals">Metals & Minerals</option>
-<option value="Plastic & Rubber">Plastic & Rubber</option>
-
-{/* <!-- Handicrafts & Gifts --> */}
-<option value="Handicrafts">Handicrafts</option>
-<option value="Marble & Stone Items">Marble & Stone Items</option>
-<option value="Religious Statues">Religious Statues</option>
-<option value="Decorative Items">Decorative Items</option>
-<option value="Gifts & Souvenirs">Gifts & Souvenirs</option>
-
-{/* <!-- Electronics & Mobile --> */}
-<option value="Mobiles & Accessories">Mobiles & Accessories</option>
-<option value="Computers & Laptops">Computers & Laptops</option>
-<option value="Security Systems">Security Systems</option>
-<option value="CCTV & Surveillance">CCTV & Surveillance</option>
-<option value="Consumer Electronics">Consumer Electronics</option>
-
-{/* <!-- Beauty & Personal Care --> */}
-<option value="Cosmetics & Beauty Products">Cosmetics & Beauty Products</option>
-<option value="Personal Care Products">Personal Care Products</option>
-<option value="Health & Wellness">Health & Wellness</option>
-<option value="Medicines & Drugs">Medicines & Drugs</option>
-
-{/* <!-- Automobile & Transportation --> */}
-<option value="Automobile Parts">Automobile Parts</option>
-<option value="Bikes & Scooters">Bikes & Scooters</option>
-<option value="Cars & Vehicles">Cars & Vehicles</option>
-<option value="Tyres & Tubes">Tyres & Tubes</option>
-<option value="Transport Services">Transport Services</option>
-
-{/* <!-- Packaging & Printing --> */}
-<option value="Packaging Materials">Packaging Materials</option>
-<option value="Printing Services">Printing Services</option>
-<option value="Labels & Stickers">Labels & Stickers</option>
-<option value="Paper Products">Paper Products</option>
-
-{/* <!-- Construction & Real Estate --> */}
-<option value="Building Materials">Building Materials</option>
-<option value="Cement & Sand">Cement & Sand</option>
-<option value="Tiles & Flooring">Tiles & Flooring</option>
-<option value="Real Estate">Real Estate</option>
-
-{/* <!-- Services --> */}
-<option value="IT Services">IT Services</option>
-<option value="Web Development">Web Development</option>
-<option value="Digital Marketing">Digital Marketing</option>
-<option value="Consultancy Services">Consultancy Services</option>
-<option value="Education & Training">Education & Training</option>
-<option value="Financial Services">Financial Services</option>
-
-{/* <!-- Miscellaneous --> */}
-<option value="Toys & Games">Toys & Games</option>
-<option value="Sports Goods">Sports Goods</option>
-<option value="Pet Products">Pet Products</option>
-<option value="Stationery">Stationery</option>
-<option value="Gems & Jewelry">Gems & Jewelry</option>
-<option value="Leather Products">Leather Products</option>
-<option value="Safety Equipment">Safety Equipment</option>
-<option value="Other">Other</option>
-
-                                    </select>
-                                </div>
-
-                                {/* Material */}
-                                <div>
-                                    <label className="text-gray-600 text-sm">Material</label>
-                                    <select
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="material"
-                                        value={product.specifications.material}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        required
-                                    >
-                                     <option value="">Select Material</option>
-<option value="Acrylic">Acrylic</option>
-<option value="Aluminum">Aluminum</option>
-<option value="Bamboo">Bamboo</option>
-<option value="Brass">Brass</option>
-<option value="Bronze">Bronze</option>
-<option value="Canvas">Canvas</option>
-<option value="Ceramic">Ceramic</option>
-<option value="Clay">Clay</option>
-<option value="Copper">Copper</option>
-<option value="Cotton">Cotton</option>
-<option value="Fabric">Fabric</option>
-<option value="Fiber">Fiber</option>
-<option value="Foam">Foam</option>
-<option value="Glass">Glass</option>
-<option value="Iron">Iron</option>
-<option value="Jute">Jute</option>
-<option value="Leather">Leather</option>
-<option value="Marble">Marble</option>
-<option value="Metal">Metal</option>
-<option value="Paper">Paper</option>
-<option value="Plastic">Plastic</option>
-<option value="Polyresin">Polyresin</option>
-<option value="PVC">PVC</option>
-<option value="Resin">Resin</option>
-<option value="Silk">Silk</option>
-<option value="Stainless Steel">Stainless Steel</option>
-<option value="Stone">Stone</option>
-<option value="Terracotta">Terracotta</option>
-<option value="Velvet">Velvet</option>
-<option value="Wood">Wood</option>
-<option value="Wool">Wool</option>
-<option value="Zinc">Zinc</option>
-<option value="Other">Other</option>
-
-                                    </select>
-                                </div>
-
-                                {/* Finish */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="finish"
-                                        placeholder="Finish"
-                                        value={product.specifications.finish}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* Thickness Tolerance & Unit */}
-                                <div className="flex gap-2">
-                                    <input
-                                        type="number"
-                                        className="w-full pl-3 pr-3  bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="thicknessTolerance"
-                                        value={product.specifications.thicknessTolerance}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        placeholder="Thickness Tolerance"
-                                        min="0" // Prevents negative values
-                                        step="any" // Allows decimal values
-                                    />
-                                    <select
-                                        className="w-1/3 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="thicknessToleranceUnit"
-                                        value={product.specifications.thicknessToleranceUnit}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="Meter">Meter</option>
-                                        <option value="Micrometers (um)">Micrometers (um)</option>
-                                        <option value="Gauge">Gauge</option>
-                                        <option value="Feet (ft)">Feet (ft)</option>
-                                    </select>
-                                </div>
-
-                                {/* Width & Unit */}
-                                <div className="flex gap-2">
-                                    <input
-                                        type="number"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="width"
-                                        value={product.specifications.width}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        placeholder="Width"
-                                        min="0" // Prevents negative values
-                                        step="any" // Allows decimal values
-                                    />
-                                    <select
-                                        className="w-1/3 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="widthUnit"
-                                        value={product.specifications.widthUnit}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="Meter">Meter</option>
-                                        <option value="Centimeter">Centimeter</option>
-                                    </select>
-                                </div>
-
-                                {/* Length & Unit */}
-                                <div className="flex gap-2">
-                                    <input
-                                        type="number"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="length"
-                                        value={product.specifications.length}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        placeholder="Length"
-                                        min="0" // Prevents negative values
-                                        step="any" // Allows decimal values
-                                    />
-                                    <select
-                                        className="w-1/3 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="lengthUnit"
-                                        value={product.specifications.lengthUnit}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="Meter">Meter</option>
-                                        <option value="Centimeter">Centimeter</option>
-                                    </select>
-                                </div>
-
-                                {/* Weight & Unit */}
-                                <div className="flex gap-2 items-center">
-                                    <input
-                                        type="number"
-                                        className="w-full h-[42px] pl-3 pr-3 py-2 bg-white outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="weight"
-                                        value={product.specifications.weight}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        placeholder="Weight"
-                                        min="0" // Prevents negative values
-                                        step="any" // Allows decimal values
-                                    />
-                                    <select
-                                        className="w-1/3 h-[42px] bg-white outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="weightUnit"
-                                        value={product.specifications.weightUnit}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    >
-                                        <option value="">Select</option>
-                                        <option value="Kilogram">Kg</option>
-                                        <option value="Grams">Grams</option>
-                                        <option value="Mg">Mg</option>
-                                    </select>
-                                </div>
-
-                                {/* Metals Type (Multi-Select) */}
-                                <div>
-                                    <label className="text-gray-600 text-sm">Metals Type</label>
-                                    <select
-                                        className="w-full min-h-[42px] pl-3 pr-3 py-2 bg-white outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="metalsType"
-                                        multiple
-                                        value={Array.isArray(product.specifications.metalsType) ? product.specifications.metalsType : []} // ✅ Ensures value is always an array
-                                        onChange={(e) =>
-                                            handleNestedChange(
-                                                { target: { name: "metalsType", value: [...e.target.selectedOptions].map((o) => o.value) } },
-                                                "specifications"
-                                            )
-                                        }
-                                        size="5" // Ensures at least 5 options are visible
-                                    >
-                                        <option value="Aluminum">Aluminum</option>
-                                        <option value="Zinc Alloy">Zinc Alloy</option>
-                                        <option value="Iron">Iron</option>
-                                        <option value="Steel">Steel</option>
-                                        <option value="Stainless Steel">Stainless Steel</option>
-                                        <option value="Alloy">Alloy</option>
-                                        <option value="Carbon">Carbon</option>
-                                    </select>
-                                </div>
-
-
-                                {/* Shape */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="shape"
-                                        placeholder="shape"
-                                        value={product.specifications.shape}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-
-                                {/* Size */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="size"
-                                        placeholder="Size"
-                                        value={product.specifications.size}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-
-                                {/* Product Name */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="productName"
-                                        placeholder="Product Name"
-                                        value={product.specifications.productName}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-
-                                {/* Thickness & Unit */}
-                                <div className="flex gap-2">
-                                    <input
-                                        type="number"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="thickness"
-                                        value={product.specifications.thickness}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                        placeholder="Thickness"
-                                        min="0" // Prevents negative values
-                                        step="any" // Allows decimal values
-                                    />
-                                    <select
-                                        className="w-1/3 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="thicknessUnit"
-                                        value={product.specifications.thicknessUnit}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    >
-                                        <option value="">Select</option>
-                                              <option value="Meter">Meter</option>
-                                              <option value="Centimeter (cm)">Centimeter (cm)</option>
-                                              <option value="Millimeter (mm)">Millimeter (mm)</option>
-                                              <option value="Micrometer (µm)">Micrometer (µm)</option>
-                                              <option value="Nanometer (nm)">Nanometer (nm)</option>
-                                              <option value="Inch (in)">Inch (in)</option>
-                                              <option value="Feet (ft)">Feet (ft)</option>
-                                    </select>
-                                </div>
-
-
-                                {/* Color */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="color"
-                                        placeholder="Color"
-                                        value={product.specifications.color}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-
-                                {/* Coating */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="coating"
-                                        placeholder="Coating"
-                                        value={product.specifications.coating}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* Wood Type */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="woodType"
-                                        placeholder="Wood Type"
-                                        value={product.specifications.woodType}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* Usage */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="usage"
-                                        placeholder="Usage"
-                                        value={product.specifications.usage}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* processorType */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="processorType"
-                                        placeholder="Processor Type"
-                                        value={product.specifications.processorType}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* type */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="type"
-                                        placeholder="Type"
-                                        value={product.specifications.type}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* design */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="design"
-                                        placeholder="Design"
-                                        value={product.specifications.design}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-                                {/* feature */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="feature"
-                                        placeholder="feature"
-                                        value={product.specifications.feature}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
-
-
-                                {/* Application */}
-                                <div>
-                                    <input
-                                        type="text"
-                                        className="w-full pl-3 pr-3 py-2 bg-transparent outline-none border focus:border-slate-600 shadow-sm rounded-lg"
-                                        name="application"
-                                        placeholder="Application"
-                                        value={product.specifications.application}
-                                        onChange={(e) => handleNestedChange(e, "specifications")}
-                                    />
-                                </div>
+                        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+                          {!product.category ? (
+                            <div className="text-center py-10 px-4">
+                              <p className="text-gray-800 font-semibold">Pehle category choose karo</p>
+                              <p className="text-sm text-gray-500 mt-1 mb-4">Basic Details me category / subcategory select karo, phir yahan uske fields khulenge.</p>
+                              <button type="button" onClick={() => setActiveTab("basicDetails")} className="px-5 py-2.5 rounded-xl bg-[#6D4AAE] text-white text-sm font-semibold">
+                                Go to Basics
+                              </button>
                             </div>
+                          ) : (
+                            <CategorySpecFields
+                              profile={specProfile}
+                              specs={product.specifications}
+                              categoryLabel={categoryLabel}
+                              customSpecs={customSpecs}
+                              onChange={(e) => handleNestedChange(e, "specifications")}
+                              onCustomChange={updateCustomSpec}
+                              onAddCustom={addCustomSpec}
+                              onRemoveCustom={removeCustomSpec}
+                            />
+                          )}
+                          <div className="flex justify-between mt-6">
+                            <button type="button" onClick={() => setActiveTab("description")} className="px-4 py-2.5 rounded-xl border text-sm">
+                              Back
+                            </button>
+                            <button type="button" onClick={() => setActiveTab("tradeShopping")} className="px-5 py-2.5 rounded-xl bg-[#6D4AAE] text-white text-sm font-semibold">
+                              Next: Trade
+                            </button>
+                          </div>
                         </div>
                     </Tab.Pane>
 
 
                     {/* Trade Shopping */}
                     <Tab.Pane eventKey="tradeShopping">
-  <div className="bg-white p-4 rounded-lg w-full">
-    <h3 className="text-lg font-semibold text-gray-700 mb-4">Trade Shopping Details</h3>
+  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm w-full">
+    <h3 className="text-lg font-semibold text-gray-900 mb-1">Trade details</h3>
+    <p className="text-sm text-gray-500 mb-4">Brand, GST aur packing — sab optional.</p>
 
     {/* Grid Layout for 2 Columns */}
     <div className="grid grid-cols-2 gap-4">
@@ -1404,7 +1066,7 @@ const handleSubmit = async (e) => {
 {/* Package Dimensions */}
 <div className="col-span-2">
   <label className="text-gray-600 text-sm font-medium">
-    Package Dimensions <span className="text-red-500">*</span>
+    Package Dimensions <span className="text-gray-400 font-normal">(optional)</span>
   </label>
   <div className="grid grid-cols-4 gap-2 mt-1">
     {/* Length */}
@@ -1454,8 +1116,13 @@ const handleSubmit = async (e) => {
 </Tab.Pane>
                 </Tab.Content>
             </Tab.Container>
-            <button type="submit" className="btn btn-primary w-100 mt-3" onClick={handleSubmit} disabled={loading}>
-                {loading ? "Saving..." : "Add Product"}
+            <button
+              type="submit"
+              className="mt-5 w-full py-3 rounded-2xl bg-[#6D4AAE] hover:bg-[#5b3d96] text-white font-semibold shadow-sm disabled:opacity-60"
+              onClick={handleSubmit}
+              disabled={loading}
+            >
+                {loading ? "Saving…" : "Publish product"}
             </button>
         </div>
     );

@@ -86,8 +86,13 @@ const salesLeadSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ["manual", "bulk_import", "meta_sheet"],
+      enum: ["manual", "bulk_import", "meta_sheet", "website_seller"],
       default: "manual",
+    },
+    sellerUserId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     platform: {
       type: String,
@@ -176,6 +181,14 @@ salesLeadSchema.index(
     unique: true,
     name: "metaSheetRowKey_partial_unique",
     partialFilterExpression: { metaSheetRowKey: { $type: "string", $gt: "" } },
+  }
+);
+salesLeadSchema.index(
+  { sellerUserId: 1 },
+  {
+    unique: true,
+    name: "sellerUserId_partial_unique",
+    sparse: true,
   }
 );
 

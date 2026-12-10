@@ -86,6 +86,12 @@ country: { type: String, lowercase: true },
       otherMaterial: { type: String },
       coverMaterial: { type: String },
       foldable: { type: Boolean, default: false },
+      customSpecs: [
+        {
+          label: { type: String, trim: true },
+          value: { type: String, trim: true },
+        },
+      ],
     },
     
     // ✅ Trade Shopping Details
