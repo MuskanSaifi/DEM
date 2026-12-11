@@ -92,7 +92,6 @@ const salesLeadSchema = new mongoose.Schema(
     sellerUserId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      default: null,
     },
     platform: {
       type: String,
@@ -188,7 +187,7 @@ salesLeadSchema.index(
   {
     unique: true,
     name: "sellerUserId_partial_unique",
-    sparse: true,
+    partialFilterExpression: { sellerUserId: { $type: "objectId" } },
   }
 );
 

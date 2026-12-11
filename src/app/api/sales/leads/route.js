@@ -216,8 +216,15 @@ export async function POST(req) {
   } catch (error) {
     console.error("Add Lead Error:", error);
     if (error?.code === 11000) {
+      const key = error?.keyPattern ? Object.keys(error.keyPattern).join(", ") : "";
+      const isSellerIndex = key.includes("sellerUserId");
       return NextResponse.json(
-        { success: false, message: "This lead already exists (duplicate mobile or record)." },
+        {
+          success: false,
+          message: isSellerIndex
+            ? "Lead save failed due to a server index. Please try Add Lead again."
+            : "This mobile number is already saved. Admin All Leads me search karke dekhein.",
+        },
         { status: 400 }
       );
     }

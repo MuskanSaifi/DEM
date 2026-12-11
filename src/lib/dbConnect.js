@@ -104,6 +104,9 @@ const connectdb = async () => {
   try {
     // ✅ Check if already connected and healthy
     if (isConnected()) {
+      await repairSellerUserIdIndex().catch((err) => {
+        console.warn("sellerUserId index repair skipped:", err.message);
+      });
       return cached.conn;
     }
 
@@ -153,6 +156,9 @@ const connectdb = async () => {
     await repairMetaSheetIndex().catch((err) => {
       console.warn("metaSheetRowKey index repair skipped:", err.message);
     });
+    await repairSellerUserIdIndex().catch((err) => {
+      console.warn("sellerUserId index repair skipped:", err.message);
+    });
     return cached.conn;
   } catch (error) {
     cached.promise = null; // Reset promise on error
@@ -171,6 +177,30 @@ async function repairMetaSheetIndex() {
     await col.dropIndex("metaSheetRowKey_1");
   }
   cached.metaSheetIndexRepaired = true;
+}
+
+async function repairSellerUserIdIndex() {
+  if (cached.sellerUserIdIndexRepaired) return;
+  const col = mongoose.connection.collection("salesleads");
+  const indexes = await col.indexes();
+  const existing = indexes.find(
+    (i) => i.name === "sellerUserId_partial_unique" || i.name === "sellerUserId_1"
+  );
+  const needsReplace =
+    existing &&
+    (existing.sparse === true || !existing.partialFilterExpression);
+  if (needsReplace) {
+    await col.dropIndex(existing.name);
+  }
+  await col.createIndex(
+    { sellerUserId: 1 },
+    {
+      unique: true,
+      name: "sellerUserId_partial_unique",
+      partialFilterExpression: { sellerUserId: { $type: "objectId" } },
+    }
+  );
+  cached.sellerUserIdIndexRepaired = true;
 }
 
 export default connectdb;

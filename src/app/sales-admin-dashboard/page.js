@@ -251,14 +251,18 @@ export default function SalesAdminDashboard() {
     }
     if (filters.search) {
       const search = filters.search.toLowerCase();
-      filtered = filtered.filter(
-        (lead) =>
+      const searchDigits = search.replace(/\D/g, "");
+      filtered = filtered.filter((lead) => {
+        const mobileDigits = String(lead.mobile || "").replace(/\D/g, "");
+        return (
           lead.clientName?.toLowerCase().includes(search) ||
           lead.companyName?.toLowerCase().includes(search) ||
           lead.mobile?.includes(search) ||
+          (searchDigits.length >= 7 && mobileDigits.includes(searchDigits)) ||
           lead.email?.toLowerCase().includes(search) ||
           lead.product?.toLowerCase().includes(search)
-      );
+        );
+      });
     }
     if (filters.gst) {
       const gstLower = filters.gst.toLowerCase();
