@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { FaBuilding, FaMapMarkerAlt, FaPhone } from "react-icons/fa";
+import { FaBuilding, FaMapMarkerAlt, FaPhone, FaClock, FaWhatsapp } from "react-icons/fa";
 import axios from "axios";
 import Swal from "sweetalert2";
 import Image from 'next/image';
@@ -89,6 +89,17 @@ const ContactPage = () => {
               <p className="flex items-center gap-2 text-gray-600">
                 <FaPhone className="text-[#6D4AAF]" /> +91 8448668076
               </p>
+              <p className="flex items-center gap-2 text-gray-600">
+                <FaClock className="text-[#6D4AAF]" /> Mon - Fri, 10 AM - 6:30 PM (IST)
+              </p>
+              <a
+                href="https://wa.me/918448668076"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 text-emerald-700 font-semibold hover:text-emerald-800"
+              >
+                <FaWhatsapp className="text-emerald-600" /> WhatsApp 24/7 — message anytime
+              </a>
             </div>
 
             {/* Right Section */}

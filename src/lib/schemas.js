@@ -21,6 +21,12 @@ export const organizationSchema = {
     url: "https://www.dialexportmart.com/contact-us",
     areaServed: "IN",
     availableLanguage: ["English", "Hindi"],
+    hoursAvailable: {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: "10:00",
+      closes: "18:30",
+    },
   },
   sameAs: [
     "https://www.facebook.com/dialexportmart",

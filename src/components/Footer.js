@@ -13,6 +13,7 @@ import {
   FaClock,
   FaEnvelope,
   FaGlobe,
+  FaWhatsapp,
 } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 
@@ -128,8 +129,17 @@ const socialLinks = [
               </p>
               <p className="text-sm my-2 text-red-400 font-semibold flex items-center gap-2">
                 <FaClock className="text-red-300 shrink-0" />
-                Mon - Fri, 9 AM - 6 PM (IST)
+                Mon - Fri, 10 AM - 6:30 PM (IST)
               </p>
+              <a
+                href="https://wa.me/918448668076"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm my-2 text-emerald-400 font-semibold flex items-center gap-2 hover:text-emerald-300 transition text-decoration-none"
+              >
+                <FaWhatsapp className="text-emerald-400 shrink-0" />
+                WhatsApp 24/7 — message anytime
+              </a>
               <p className="text-sm my-2 flex items-center gap-2">
                 <FaEnvelope className="text-gray-400 shrink-0" />
                 info@dialexportmart.com
