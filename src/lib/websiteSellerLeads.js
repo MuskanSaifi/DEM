@@ -332,3 +332,27 @@ export async function materializeWebsiteSellerLeads(ids, adminId) {
 
   return resolved.map((lead) => lead._id);
 }
+
+export async function findOrMaterializeLead(id, adminId) {
+  if (!id) return null;
+  let lead = await SalesLead.findById(id);
+  if (lead) return lead;
+  const resolved = await materializeWebsiteSellerLeads([id], adminId);
+  if (!resolved.length) return null;
+  return SalesLead.findById(resolved[0]);
+}
+
+export function toAllLeadsSellerRow(lead) {
+  const paid = sellerPaymentOf(lead) === "paid";
+  return {
+    ...lead,
+    _id: String(lead._id),
+    status: lead.status || "new",
+    paymentStatus: paid ? "paid" : "pending",
+    assignedTo: lead.assignedTo || null,
+    remarks: lead.remarks || [],
+    gst: lead.gst || "",
+    source: LEAD_SOURCE.WEBSITE_SELLER,
+    isWebsiteSeller: true,
+  };
+}

@@ -5,6 +5,11 @@ import connectdb from "@/lib/dbConnect";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { employeeLeadMongoQuery } from "@/lib/salesLeadOwnership";
+import {
+  getWebsiteSellerUnassigned,
+  sellerPaymentOf,
+  toAllLeadsSellerRow,
+} from "@/lib/websiteSellerLeads";
 
 async function verifyToken(req) {
   try {
@@ -88,7 +93,40 @@ export async function GET(req) {
       .sort({ createdAt: -1 })
       .lean();
 
-    return NextResponse.json({ success: true, leads }, { status: 200 });
+    let allLeads = leads;
+    if (user.role === "sales-admin") {
+      const skipAssignedFilter =
+        assignedTo && assignedTo !== "unassigned" && assignedTo !== "null";
+      const skipStatusFilter = status && status !== "new";
+      if (!skipAssignedFilter && !skipStatusFilter) {
+        const sellerStats = await getWebsiteSellerUnassigned({ includeList: true });
+        let extras = (sellerStats.leads || []).map(toAllLeadsSellerRow);
+        if (paymentStatus === "paid") {
+          extras = extras.filter((lead) => sellerPaymentOf(lead) === "paid");
+        } else {
+          extras = extras.filter((lead) => sellerPaymentOf(lead) !== "paid");
+        }
+        if (search) {
+          const q = search.toLowerCase();
+          extras = extras.filter(
+            (lead) =>
+              String(lead.clientName || "").toLowerCase().includes(q) ||
+              String(lead.companyName || "").toLowerCase().includes(q) ||
+              String(lead.mobile || "").includes(search) ||
+              String(lead.email || "").toLowerCase().includes(q) ||
+              String(lead.product || "").toLowerCase().includes(q)
+          );
+        }
+        if (gst) extras = [];
+        allLeads = [...leads, ...extras].sort((a, b) => {
+          const ta = new Date(a.createdAt || 0).getTime();
+          const tb = new Date(b.createdAt || 0).getTime();
+          return tb - ta;
+        });
+      }
+    }
+
+    return NextResponse.json({ success: true, leads: allLeads }, { status: 200 });
   } catch (error) {
     console.error("Get Leads Error:", error);
     return NextResponse.json(

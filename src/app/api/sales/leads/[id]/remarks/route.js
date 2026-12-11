@@ -3,6 +3,7 @@ import { getJwtSecret } from "@/lib/env";
 import connectdb from "@/lib/dbConnect";
 import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
+import { findOrMaterializeLead } from "@/lib/websiteSellerLeads";
 
 async function verifyToken(req) {
   try {
@@ -41,7 +42,10 @@ export async function POST(req, { params }) {
       );
     }
 
-    const lead = await SalesLead.findById(id);
+    const lead =
+      user.role === "sales-admin"
+        ? await findOrMaterializeLead(id, user.id)
+        : await SalesLead.findById(id);
     if (!lead) {
       return NextResponse.json(
         { success: false, message: "Lead not found" },
