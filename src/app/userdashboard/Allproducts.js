@@ -11,13 +11,16 @@ import Image from "next/image";
 import Link from "next/link";
 import ProductImageManager from "@/components/ProductImageManager";
 import CategorySpecFields from "@/components/product/CategorySpecFields";
+import { useRouter } from "next/navigation";
 import {
   getSpecProfile,
   mergeCustomSpecsForEdit,
   sanitizeCustomSpecs,
+  getProductCompleteness,
 } from "@/lib/productCustomSpecs";
 
 const AllProducts = () => {
+  const router = useRouter();
   const [products, setProducts] = useState([]);
   const [filteredProducts, setFilteredProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -452,62 +455,8 @@ const AllProducts = () => {
     }
   };
 
-  // Function to calculate progress percentage based on filled fields
-  const calculateProgress = (product) => {
-    let totalFields = 0;
-    let completedFields = 0;
-
-    const checkAndCount = (obj) => {
-      if (!obj) return;
-      Object.keys(obj).forEach((key) => {
-        // Exclude _id and __v from being counted as fields
-        if (key === "_id" || key === "__v" || key === "createdAt" || key === "updatedAt") {
-          return;
-        }
-
-        const value = obj[key];
-        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-          // Recursively check nested objects
-          checkAndCount(value);
-        } else if (Array.isArray(value)) {
-          // For arrays, consider it complete if it has elements
-          totalFields++;
-          if (value.length > 0) {
-            completedFields++;
-          }
-        } else {
-          // For primitive values
-          totalFields++;
-          if (value !== null && value !== "" && value !== undefined && value !== 0) { // Consider 0 as a valid value for numbers
-            completedFields++;
-          }
-        }
-      });
-    };
-
-    // Main product fields (excluding nested objects which will be handled recursively)
-    const topLevelFields = { ...product };
-    delete topLevelFields.tradeInformation;
-    delete topLevelFields.specifications;
-    delete topLevelFields.tradeShopping;
-    delete topLevelFields.images; // Handle images separately
-    delete topLevelFields.tags; // Admin tags might not be user-filled
-
-    checkAndCount(topLevelFields);
-    checkAndCount(product.tradeInformation);
-    checkAndCount(product.specifications);
-    checkAndCount(product.tradeShopping);
-    checkAndCount(product.tradeShopping?.packageDimensions);
-
-
-    // Special handling for images
-    totalFields++; // Count the 'images' field
-    if (product.images && product.images.length > 0) {
-      completedFields++;
-    }
-
-    return totalFields > 0 ? (completedFields / totalFields) * 100 : 0;
-  };
+  const calculateProgress = (product) => getProductCompleteness(product).percent;
+  const productStrength = (product) => getProductCompleteness(product).strength;
 
 
   return (
@@ -678,10 +627,10 @@ const AllProducts = () => {
       </small>
       <span
         className={`badge ${getBadgeClass(
-          product.strength
+          productStrength(product)
         )} text-uppercase px-2 py-1 rounded-pill`}
       >
-        {product.strength} Strength
+        {productStrength(product)} Strength
       </span>
     </div>
 
@@ -689,28 +638,12 @@ const AllProducts = () => {
 
     <div className="d-flex flex-wrap align-items-center gap-3 justify-content-center justify-content-sm-start">
       <button
-        className="btn btn-link text-primary text-sm p-0"
-        onClick={() => openModal(product, "basicDetails")}
+        className="btn btn-primary text-sm"
+        onClick={() =>
+          router.push(`/userdashboard?activeTab=Add New Product&editId=${product._id}`)
+        }
       >
-        + Add Basic Details
-      </button>
-      <button
-        className="btn btn-link text-primary text-sm p-0"
-        onClick={() => openModal(product, "description")}
-      >
-        + Add Description
-      </button>
-      <button
-        className="btn btn-link text-primary text-sm p-0"
-        onClick={() => openModal(product, "specifications")}
-      >
-        Edit Specifications
-      </button>
-      <button
-        className="btn btn-link text-primary text-sm p-0"
-        onClick={() => openModal(product, "tradeShopping")}
-      >
-        + Add Trade Shopping
+        Edit Product
       </button>
       <FaTrash
         className="text-danger  ms-sm-auto"

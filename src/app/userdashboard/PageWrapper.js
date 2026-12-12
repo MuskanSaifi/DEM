@@ -43,28 +43,42 @@ function DashboardPage() {
     setIsSidebarOpen(!isSidebarOpen);
   };
 
+  const goToTab = (tab) => {
+    setActiveContent(tab);
+    const params = new URLSearchParams();
+    params.set("activeTab", tab);
+    router.push(`/userdashboard?${params.toString()}`);
+  };
+
+  const headerTitle =
+    activeContent === "Add New Product" && searchParams.get("editId")
+      ? "Edit Product"
+      : activeContent;
+
   return (
     <div className="resdes-dashboard">
-      <Sidebar isSidebarOpen={isSidebarOpen} setActiveContent={setActiveContent} activeContent={activeContent} />
+      <Sidebar isSidebarOpen={isSidebarOpen} setActiveContent={goToTab} activeContent={activeContent} />
       <div className={`resdes-content ${isSidebarOpen ? "resdes-shrink" : "resdes-expand"}`}>
         <div className="resdes-header">
           <button onClick={toggleSidebar} className="resdes-hamburger" aria-label="Toggle Sidebar">
             &#9776;
           </button>
-          <h1 className="text-lg mb-0">{activeContent}</h1>
+          <h1 className="text-lg mb-0">{headerTitle}</h1>
           <div className="seller-header-actions">
-            <button type="button" className="seller-header-add" onClick={() => setActiveContent("Add New Product")}>
+            <button type="button" className="seller-header-add" onClick={() => goToTab("Add New Product")}>
               + Add product
             </button>
           </div>
         </div>
         <div className="resdes-dynamic-content">
-          {activeContent === "Dashboard" && <Dashboard onNavigate={setActiveContent} />}
+          {activeContent === "Dashboard" && <Dashboard onNavigate={goToTab} />}
           {activeContent === "Payments" && <Payments />}
           {activeContent === "User Profile" && <Userprofile />}
           {activeContent === "Business Profile" && <BusinessProfile />}
           {activeContent === "Bank Details" && <BankDetails />}
-          {activeContent === "Add New Product" && <AddProducts />}
+          {activeContent === "Add New Product" && (
+            <AddProducts key={searchParams.get("editId") || "new"} />
+          )}
           {activeContent === "My Product" && <AllProducts />}
           {activeContent === "Recieved Enquiry" && <Enquiry />}
           {activeContent === "Support Person" && <Supportperson />}

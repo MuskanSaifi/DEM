@@ -6,7 +6,7 @@ import Category from "@/models/Category";
 import SubCategory from "@/models/SubCategory";
 import User from "@/models/User";
 import { validateContent } from "@/middleware/contentValidation";
-import { sanitizeCustomSpecs, parseMoqQuantity } from "@/lib/productCustomSpecs";
+import { sanitizeCustomSpecs, parseMoqQuantity, getProductCompleteness } from "@/lib/productCustomSpecs";
 
 import cloudinary from "@/lib/cloudinary"; // Import Cloudinary config
 
@@ -320,25 +320,9 @@ export async function GET(req) {
         imageUrl = product.images[0].url; // Use Cloudinary URL directly
       }
 
-      // ✅ Check if product has required details
-      const hasDetails =
-        product.price &&
-        product.category &&
-        product.description &&
-        product.images.length > 0 &&
-        Object.keys(product.specifications || {}).length > 0;
+      const { strength, percent } = getProductCompleteness(product);
 
-      // ✅ Improve Product Strength Calculation
-      let strength = "Low";
-      if ((product.stock > 50 || product.salesCount > 100) && hasDetails) {
-        strength = "High";
-      } else if ((product.stock > 20 || product.salesCount > 50) && hasDetails) {
-        strength = "Medium";
-      } else if (hasDetails) {
-        strength = "Medium"; // Upgraded from Low to Medium if details exist
-      }
-
-      return { ...product._doc, image: imageUrl, strength };
+      return { ...product._doc, image: imageUrl, strength, completeness: percent };
     });
 
     return NextResponse.json({ success: true, products: productsWithDetails }, { status: 200 });

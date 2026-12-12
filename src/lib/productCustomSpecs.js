@@ -241,3 +241,108 @@ export function mergeCustomSpecsForEdit(existing, categoryName, subcategoryName)
   if (!out.length) out.push({ label: "", value: "" });
   return out;
 }
+
+function isFilledValue(value) {
+  if (value === null || value === undefined || value === "") return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => {
+      if (item && typeof item === "object") {
+        return Object.values(item).some((v) => isFilledValue(v));
+      }
+      return isFilledValue(item);
+    });
+  }
+  return true;
+}
+
+export function getProductCompleteness(product = {}) {
+  const specs = product.specifications || {};
+  const customDone = Array.isArray(specs.customSpecs)
+    ? specs.customSpecs.some(
+        (row) => String(row?.label || "").trim() && String(row?.value || "").trim()
+      )
+    : false;
+  const specDone =
+    customDone ||
+    Object.entries(specs).some(([key, value]) => {
+      if (key === "customSpecs" || key === "foldable" || key === "metalsType") return false;
+      return isFilledValue(value);
+    });
+  const images = product.images || [];
+  const checks = [
+    Boolean(String(product.name || "").trim()),
+    Boolean(product.category),
+    Boolean(product.subCategory),
+    images.length > 0,
+    Boolean(String(product.description || "").trim()),
+    Boolean(product.city || product.state),
+    specDone,
+    Boolean(
+      product.tradeShopping?.brandName ||
+        product.tradeInformation?.supplyAbility ||
+        product.tradeShopping?.gst
+    ),
+  ];
+  const done = checks.filter(Boolean).length;
+  const percent = Math.round((done / checks.length) * 100);
+  let strength = "Low";
+  if (percent >= 80) strength = "High";
+  else if (percent >= 50) strength = "Medium";
+  return { percent, strength, done, total: checks.length };
+}
+
+function yesNo(value, fallback = "") {
+  if (value === true || value === "Yes" || value === "yes") return "Yes";
+  if (value === false || value === "No" || value === "no") return "No";
+  return fallback;
+}
+
+export function hydrateProductForForm(apiProduct, blank) {
+  if (!apiProduct || !blank) return blank;
+  const markets = apiProduct.tradeInformation?.mainExportMarkets;
+  const images = (apiProduct.images || [])
+    .map((img) => (typeof img === "string" ? img : img?.url))
+    .filter(Boolean);
+  const countryRaw = String(apiProduct.country || "");
+  return {
+    ...blank,
+    ...apiProduct,
+    _id: apiProduct._id,
+    category: apiProduct.category?._id || apiProduct.category || "",
+    subCategory: apiProduct.subCategory?._id || apiProduct.subCategory || "",
+    country: countryRaw.length <= 3 ? countryRaw.toUpperCase() : countryRaw,
+    images,
+    price: apiProduct.price ?? "",
+    minimumOrderQuantity: apiProduct.minimumOrderQuantity ?? "",
+    specifications: {
+      ...blank.specifications,
+      ...(apiProduct.specifications || {}),
+      foldable: yesNo(apiProduct.specifications?.foldable, ""),
+      customSpecs: mergeCustomSpecsForEdit(
+        apiProduct.specifications?.customSpecs,
+        apiProduct.category?.name,
+        apiProduct.subCategory?.name
+      ),
+    },
+    tradeInformation: {
+      ...blank.tradeInformation,
+      ...(apiProduct.tradeInformation || {}),
+      mainExportMarkets: Array.isArray(markets) ? markets.join(", ") : markets || "",
+      sampleAvailable: yesNo(apiProduct.tradeInformation?.sampleAvailable, "No"),
+    },
+    tradeShopping: {
+      ...blank.tradeShopping,
+      ...(apiProduct.tradeShopping || {}),
+      isReturnable: yesNo(apiProduct.tradeShopping?.isReturnable, ""),
+      slabPricing:
+        Array.isArray(apiProduct.tradeShopping?.slabPricing) &&
+        apiProduct.tradeShopping.slabPricing.length
+          ? apiProduct.tradeShopping.slabPricing
+          : blank.tradeShopping.slabPricing,
+      packageDimensions: {
+        ...blank.tradeShopping.packageDimensions,
+        ...(apiProduct.tradeShopping?.packageDimensions || {}),
+      },
+    },
+  };
+}

@@ -4,7 +4,7 @@ import axios from "axios";
 import toast from "react-hot-toast";
 import { Tab, Nav } from "react-bootstrap";
 import { Country, State, City } from 'country-state-city';
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { IndianLocation } from "./Indianlocation";
 import { MOQ_UNIT_OPTIONS } from "@/lib/moqUnits";
 import ProductImageManager from "@/components/ProductImageManager";
@@ -13,6 +13,7 @@ import {
   parseMoqQuantity,
   getSpecProfile,
   emptyCustomSpecsFor,
+  hydrateProductForForm,
 } from "@/lib/productCustomSpecs";
 import CategorySpecFields from "@/components/product/CategorySpecFields";
 
@@ -29,6 +30,9 @@ const generateSlug = (text) => {
 
 const AddProduct = () => {
 const router = useRouter();
+const searchParams = useSearchParams();
+const editId = searchParams.get("editId");
+const isEdit = Boolean(editId);
 
 const [selectedCountry, setSelectedCountry] = useState("");
 const [availableStates, setAvailableStates] = useState([]);
@@ -236,7 +240,50 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
     );
 
     useEffect(() => {
-      if (!product.category) return;
+      if (!editId) return;
+      let cancelled = false;
+      (async () => {
+        try {
+          const token = localStorage.getItem("token");
+          if (!token) return;
+          const res = await axios.get(`/api/userprofile/manageproducts`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const found = (res.data.products || []).find((p) => String(p._id) === String(editId));
+          if (cancelled) return;
+          if (!found) {
+            toast.error("Product not found");
+            return;
+          }
+          setProduct((prev) => hydrateProductForForm(found, prev));
+          const countryCode = String(found.country || "").length <= 3
+            ? String(found.country || "").toUpperCase()
+            : found.country;
+          if (countryCode) {
+            setSelectedCountry(countryCode);
+            const states = State.getStatesOfCountry(countryCode);
+            setAvailableStates(states);
+            if (found.state) {
+              const selectedStateObj = states.find((s) => s.name === found.state);
+              if (selectedStateObj) {
+                setAvailableCities(
+                  getMergedCitiesForState(countryCode, selectedStateObj.isoCode, found.state)
+                );
+              }
+            }
+          }
+        } catch (error) {
+          console.error("Error loading product for edit:", error);
+          toast.error("Could not load product for edit");
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [editId]);
+
+    useEffect(() => {
+      if (!product.category || isEdit) return;
       setProduct((prev) => {
         const filled = (prev.specifications.customSpecs || []).some((row) =>
           String(row.value || "").trim()
@@ -381,12 +428,27 @@ const handleSubmit = async (e) => {
             return;
         }
 
+        const {
+            _id,
+            userId,
+            __v,
+            strength,
+            image,
+            createdAt,
+            updatedAt,
+            salesCount,
+            completeness,
+            ...productFields
+        } = product;
+
         const formattedProduct = {
-            ...product,
+            ...productFields,
             // ✅ Explicitly include moqUnit to ensure it's saved
             moqUnit: product.moqUnit || "Unit",
             minimumOrderQuantity: parseMoqQuantity(product.minimumOrderQuantity) || 1,
-            images: product?.images.map((img) => ({ url: img })),  // ✅ Convert strings to objects
+            images: (product.images || []).map((img) =>
+              typeof img === "string" ? { url: img } : img
+            ),
             specifications: {
                 ...product.specifications,
                 weight: Number(product.specifications.weight) || 0,
@@ -398,9 +460,11 @@ const handleSubmit = async (e) => {
             },
             tradeInformation: {
                 ...product.tradeInformation,
-                mainExportMarkets: product.tradeInformation.mainExportMarkets
-                    ? product.tradeInformation.mainExportMarkets.split(",").map((m) => m.trim())
-                    : [],
+                mainExportMarkets: Array.isArray(product.tradeInformation.mainExportMarkets)
+                    ? product.tradeInformation.mainExportMarkets
+                    : product.tradeInformation.mainExportMarkets
+                      ? product.tradeInformation.mainExportMarkets.split(",").map((m) => m.trim())
+                      : [],
             },
             tradeShopping: {
                 ...product.tradeShopping,
@@ -423,19 +487,31 @@ const handleSubmit = async (e) => {
         // ✅ Debug: Log moqUnit to verify it's being sent
         console.log("🔍 moqUnit being sent:", formattedProduct.moqUnit);
       
-        const response = await axios.post(
-            `/api/userprofile/manageproducts`,
-            formattedProduct,
-            {
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-            }
-        );
+        const editProductId = _id || editId;
+        const response = editProductId
+            ? await axios.patch(
+                `/api/userprofile/manageproducts/${editProductId}`,
+                { productId: editProductId, ...formattedProduct },
+                {
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+              )
+            : await axios.post(
+                `/api/userprofile/manageproducts`,
+                formattedProduct,
+                {
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                }
+              );
 
         if (response.data.success) {
-            toast.success("Product created successfully!");
+            toast.success(editProductId ? "Product updated successfully!" : "Product created successfully!");
             // Reset form
             setProduct({
                 name: "",
@@ -533,7 +609,7 @@ const handleSubmit = async (e) => {
                 router.push("/userdashboard?activeTab=My Product");
             }, 400);
         } else {
-            toast.error(`${response.data.message || "Failed to create product."}`);
+            toast.error(`${response.data.message || (editProductId ? "Failed to update product." : "Failed to create product.")}`);
         }
     } catch (error) {
         console.error("❌ Error submitting product:", error);
@@ -563,9 +639,11 @@ const handleSubmit = async (e) => {
     return (
         <div className="max-w-4xl mx-auto mt-4 mb-10 px-3">
             <div className="mb-5">
-              <h2 className="text-2xl font-bold text-gray-900">Add product</h2>
+              <h2 className="text-2xl font-bold text-gray-900">{isEdit ? "Edit product" : "Add product"}</h2>
               <p className="text-sm text-gray-500 mt-1">
-                Category choose karo — specifications usi hisaab se khulenge.
+                {isEdit
+                  ? "Same steps as add — update basics, specs and trade, then save."
+                  : "Category choose karo — specifications usi hisaab se khulenge."}
               </p>
             </div>
             <Tab.Container activeKey={activeTab} onSelect={(k) => k && setActiveTab(k)}>
@@ -1122,7 +1200,7 @@ const handleSubmit = async (e) => {
               onClick={handleSubmit}
               disabled={loading}
             >
-                {loading ? "Saving…" : "Publish product"}
+                {loading ? "Saving…" : isEdit ? "Save product" : "Publish product"}
             </button>
         </div>
     );
