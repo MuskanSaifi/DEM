@@ -32,6 +32,7 @@ import {
 } from "../../store/wishlistSlice";
 
 import { blockSeller } from "../../store/blockedSlice";
+import { getProductDetailSections } from "@/lib/productCustomSpecs";
 
 // 🔑 Helper function for masking sensitive data (e.g., GST/PAN/Aadhar)
 const maskData = (data) => {
@@ -519,68 +520,16 @@ const ProductDetailPage = () => {
                   </div>
 
                   <div className="mt-6 border-t pt-4 grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {/* Specifications Table — only show rows with a value (hide empty/N/A) */}
+                    {(() => {
+                      const { specRows, tradeRows } = getProductDetailSections(product);
+                      return (
+                        <>
                     <div>
                       <h2 className="font-semibold text-lg mb-4">Specifications</h2>
+                      {specRows.length ? (
                       <table className="w-full text-sm text-left text-gray-700 border rounded overflow-hidden">
                         <tbody>
-                          {hasSpecValue(product.specifications?.color) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Color</td>
-                              <td className="py-2 px-3">{product.specifications.color}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.material) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Material</td>
-                              <td className="py-2 px-3">{product.specifications.material}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.weight) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Weight</td>
-                              <td className="py-2 px-3">{product.specifications.weight} kg</td>
-                            </tr>
-                          )}
-                          {(hasSpecValue(product.tradeShopping?.stockQuantity) || hasSpecValue(product.stockQuantity) || product.stockQuantity === 0) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Stock</td>
-                              <td className="py-2 px-3">{formatStockDisplay(product)}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.productType) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Product Type</td>
-                              <td className="py-2 px-3">{product.specifications.productType}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.finish) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Finish</td>
-                              <td className="py-2 px-3">{product.specifications.finish}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.design) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Design</td>
-                              <td className="py-2 px-3">{product.specifications.design}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.usage) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Usage</td>
-                              <td className="py-2 px-3">{product.specifications.usage}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.specifications?.application) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Application</td>
-                              <td className="py-2 px-3">{product.specifications.application}</td>
-                            </tr>
-                          )}
-                          {(product.specifications?.customSpecs || [])
-                            .filter((row) => hasSpecValue(row?.label) && hasSpecValue(row?.value))
-                            .map((row) => (
+                          {specRows.map((row) => (
                             <tr key={row.label} className="even:bg-gray-50">
                               <td className="py-2 px-3 font-medium text-gray-600">{row.label}</td>
                               <td className="py-2 px-3">{row.value}</td>
@@ -588,58 +537,31 @@ const ProductDetailPage = () => {
                           ))}
                         </tbody>
                       </table>
+                      ) : (
+                        <p className="text-sm text-gray-500">Specifications not added yet.</p>
+                      )}
                     </div>
 
-                    {/* Trade Info Table — only show rows with a value (hide empty/N/A) */}
                     <div>
                       <h2 className="font-semibold text-lg mb-4">Trade Info</h2>
+                      {tradeRows.length ? (
                       <table className="w-full text-sm text-left text-gray-700 border rounded overflow-hidden">
                         <tbody>
-                          {hasSpecValue(product.tradeInformation?.supplyAbility) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Supply Ability</td>
-                              <td className="py-2 px-3">{product.tradeInformation.supplyAbility}</td>
+                          {tradeRows.map((row) => (
+                            <tr key={row.label} className="even:bg-gray-50">
+                              <td className="py-2 px-3 font-medium text-gray-600">{row.label}</td>
+                              <td className="py-2 px-3">{row.value}</td>
                             </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.deliveryTime) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Delivery Time</td>
-                              <td className="py-2 px-3">{product.tradeInformation.deliveryTime}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.fobPort) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">FOB Port</td>
-                              <td className="py-2 px-3">{product.tradeInformation.fobPort}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.samplePolicy) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Sample Policy</td>
-                              <td className="py-2 px-3">{product.tradeInformation.samplePolicy}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.sampleAvailable) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Sample Available</td>
-                              <td className="py-2 px-3">{product.tradeInformation.sampleAvailable}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.paymentTerms) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Payment Terms</td>
-                              <td className="py-2 px-3">{product.tradeInformation.paymentTerms}</td>
-                            </tr>
-                          )}
-                          {hasSpecValue(product.tradeInformation?.packagingDetails) && (
-                            <tr className="even:bg-gray-50">
-                              <td className="py-2 px-3 font-medium text-gray-600">Packaging Details</td>
-                              <td className="py-2 px-3">{product.tradeInformation.packagingDetails}</td>
-                            </tr>
-                          )}
+                          ))}
                         </tbody>
                       </table>
+                      ) : (
+                        <p className="text-sm text-gray-500">Trade details not added yet.</p>
+                      )}
                     </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {product.businessProfile && (

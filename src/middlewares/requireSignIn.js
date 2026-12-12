@@ -13,11 +13,12 @@ export async function requireSignIn(req) {
 
     if (!token) return null;
 
-    // Use try-catch to handle JWT verification errors
     const decoded = jwt.verify(token, getJwtSecret());
     return { id: decoded.id, email: decoded.email };
   } catch (error) {
-    console.error("Authentication Error:", error);
+    if (error?.name !== "JsonWebTokenError" && error?.name !== "TokenExpiredError") {
+      console.error("Authentication Error:", error.message || error);
+    }
     return null;
   }
 }

@@ -166,7 +166,9 @@ export async function GET(req) {
     try {
       decoded = jwt.verify(token, getJwtSecret());
     } catch (error) {
-      console.error("JWT verification failed:", error);
+      if (error?.name !== "JsonWebTokenError" && error?.name !== "TokenExpiredError") {
+        console.error("JWT verification failed:", error.message || error);
+      }
       return new Response(
         JSON.stringify({ success: false, message: "Invalid token" }),
         { status: 401 }

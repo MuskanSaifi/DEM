@@ -293,7 +293,6 @@ const getMergedCitiesForState = (countryCode, stateCode, stateName) => {
           ...prev,
           specifications: {
             ...prev.specifications,
-            productType: prev.specifications.productType || selectedSub?.name || selectedCat?.name || "",
             customSpecs: emptyCustomSpecsFor(selectedCat?.name || "", selectedSub?.name || ""),
           },
         };
@@ -451,7 +450,7 @@ const handleSubmit = async (e) => {
             ),
             specifications: {
                 ...product.specifications,
-                weight: Number(product.specifications.weight) || 0,
+                weight: Number(product.specifications.weight) || null,
                 metalsType: Array.isArray(product.specifications.metalsType)
                     ? product.specifications.metalsType
                     : [],

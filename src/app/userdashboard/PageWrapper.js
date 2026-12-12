@@ -13,7 +13,9 @@ import AllProducts from "./Allproducts";
 import Payments from "./Payments";
 import Enquiry from "./Enquiry";
 import Supportperson from "./Supportperson";
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { logout } from "@/app/store/userSlice";
+import axios from "axios";
 import UserAggrement from "./UserAggrement";
 import Certificates from "./Certificates";
 import Help from "./Help";
@@ -24,13 +26,30 @@ function DashboardPage() {
 
   const router = useRouter();
   const searchParams = useSearchParams();
+  const dispatch = useDispatch();
   const { user, token } = useSelector((state) => state.user || {});
 
   useEffect(() => {
     if (!token || !user) {
       router.push('/user/login');
+      return undefined;
     }
-  }, [token, user, router]);
+    let cancelled = false;
+    axios
+      .get("/api/userprofile/profile/userprofile", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err.response?.status === 401) {
+          dispatch(logout());
+          router.push("/user/login");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, user, router, dispatch]);
 
   useEffect(() => {
     const activeTab = searchParams.get('activeTab');

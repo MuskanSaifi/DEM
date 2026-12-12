@@ -242,53 +242,229 @@ export function mergeCustomSpecsForEdit(existing, categoryName, subcategoryName)
   return out;
 }
 
-function isFilledValue(value) {
-  if (value === null || value === undefined || value === "") return false;
+const SPEC_LABELS = {
+  productType: "Product Type",
+  material: "Material",
+  finish: "Finish",
+  thicknessTolerance: "Thickness Tolerance",
+  width: "Width",
+  length: "Length",
+  weight: "Weight",
+  metalsType: "Metals Type",
+  widthTolerance: "Width Tolerance",
+  shape: "Shape",
+  size: "Size",
+  productName: "Product Name",
+  thickness: "Thickness",
+  color: "Color",
+  coating: "Coating",
+  woodType: "Wood Type",
+  usage: "Usage",
+  processorType: "Processor / Chip",
+  type: "Type",
+  design: "Design",
+  feature: "Features",
+  metalType: "Metal Type",
+  application: "Application",
+  finishing: "Finishing",
+  origin: "Origin",
+  finishType: "Finish Type",
+  installationType: "Installation / Delivery",
+  otherMaterial: "Other Material",
+  coverMaterial: "Cover Material",
+  foldable: "Foldable",
+};
+
+const MEASURE_UNITS = {
+  weight: "weightUnit",
+  length: "lengthUnit",
+  width: "widthUnit",
+  thickness: "thicknessUnit",
+  thicknessTolerance: "thicknessToleranceUnit",
+  widthTolerance: "widthToleranceUnit",
+};
+
+function isAutoProductType(product, value) {
+  const v = String(value || "").trim().toLowerCase();
+  if (!v) return false;
+  const cat = String(product.category?.name || product.category || "").trim().toLowerCase();
+  const sub = String(product.subCategory?.name || product.subCategory || "").trim().toLowerCase();
+  return Boolean((cat && v === cat) || (sub && v === sub));
+}
+
+export function isMeaningfulValue(value, key = "") {
+  if (value === null || value === undefined) return false;
   if (Array.isArray(value)) {
-    return value.some((item) => {
-      if (item && typeof item === "object") {
-        return Object.values(item).some((v) => isFilledValue(v));
-      }
-      return isFilledValue(item);
-    });
+    return value.some((item) => isMeaningfulValue(item, key));
   }
+  if (typeof value === "boolean") return value === true;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return false;
+    if (String(key).toLowerCase() === "gst") return true;
+    return value !== 0;
+  }
+  if (typeof value === "object") {
+    return Object.entries(value).some(([k, v]) => isMeaningfulValue(v, k));
+  }
+  const s = String(value).trim();
+  if (!s || /^n\/?a$/i.test(s)) return false;
+  const k = String(key).toLowerCase();
+  if (k === "sampleavailable" || k === "isreturnable" || k === "foldable") {
+    return /^(yes|true)$/i.test(s);
+  }
+  if (k === "shippingtype" && /^free$/i.test(s)) return false;
+  if (k === "sellingpricetype" && /^fixed$/i.test(s)) return false;
+  if (s === "0") return k === "gst";
   return true;
 }
 
-export function getProductCompleteness(product = {}) {
+function formatDisplayValue(value, unit) {
+  if (Array.isArray(value)) return value.filter(Boolean).join(", ");
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  const s = String(value).trim();
+  const u = String(unit || "").trim();
+  return u ? `${s} ${u}` : s;
+}
+
+function countFilledSpecs(product) {
   const specs = product.specifications || {};
-  const customDone = Array.isArray(specs.customSpecs)
-    ? specs.customSpecs.some(
-        (row) => String(row?.label || "").trim() && String(row?.value || "").trim()
-      )
-    : false;
-  const specDone =
-    customDone ||
-    Object.entries(specs).some(([key, value]) => {
-      if (key === "customSpecs" || key === "foldable" || key === "metalsType") return false;
-      return isFilledValue(value);
-    });
+  const profile = getSpecProfile(product.category?.name, product.subCategory?.name);
+  const counted = new Set();
+  let filled = 0;
+  const mark = (key, value) => {
+    if (!key || counted.has(key)) return;
+    if (key === "productType" && isAutoProductType(product, value)) return;
+    if (!isMeaningfulValue(value, key)) return;
+    counted.add(key);
+    filled += 1;
+  };
+  (profile.fields || []).forEach((field) => mark(field.key, specs[field.key]));
+  Object.keys(SPEC_LABELS).forEach((key) => mark(key, specs[key]));
+  (Array.isArray(specs.customSpecs) ? specs.customSpecs : []).forEach((row) => {
+    const label = String(row?.label || "").trim();
+    if (!label || counted.has(`custom:${label.toLowerCase()}`)) return;
+    if (!isMeaningfulValue(row?.value, label)) return;
+    counted.add(`custom:${label.toLowerCase()}`);
+    filled += 1;
+  });
+  return { filled, expected: 4 };
+}
+
+function countFilledTrade(product) {
+  const info = product.tradeInformation || {};
+  const shop = product.tradeShopping || {};
+  const items = [
+    ["brandName", shop.brandName],
+    ["gst", shop.gst],
+    ["sellingPriceType", shop.sellingPriceType],
+    ["fixedSellingPrice", shop.fixedSellingPrice],
+    ["packSize", shop.packSize],
+    ["stockQuantity", shop.stockQuantity ?? product.stockQuantity],
+    ["supplyAbility", info.supplyAbility],
+    ["deliveryTime", info.deliveryTime],
+    ["paymentTerms", info.paymentTerms],
+    ["packagingDetails", info.packagingDetails],
+    ["fobPort", info.fobPort],
+    ["certifications", info.certifications],
+    ["mainExportMarkets", info.mainExportMarkets],
+    ["mainDomesticMarket", info.mainDomesticMarket],
+    ["samplePolicy", info.samplePolicy],
+    ["sampleAvailable", info.sampleAvailable],
+    ["packageDimensions", shop.packageDimensions],
+  ];
+  const filled = items.filter(([key, value]) => isMeaningfulValue(value, key)).length;
+  return { filled, expected: 4 };
+}
+
+export function getProductCompleteness(product = {}) {
   const images = product.images || [];
-  const checks = [
+  const basics = [
     Boolean(String(product.name || "").trim()),
     Boolean(product.category),
     Boolean(product.subCategory),
     images.length > 0,
-    Boolean(String(product.description || "").trim()),
-    Boolean(product.city || product.state),
-    specDone,
-    Boolean(
-      product.tradeShopping?.brandName ||
-        product.tradeInformation?.supplyAbility ||
-        product.tradeShopping?.gst
-    ),
+    String(product.description || "").trim().length >= 20,
+    Boolean(product.city && product.state),
+    Number(product.price) > 0,
   ];
-  const done = checks.filter(Boolean).length;
-  const percent = Math.round((done / checks.length) * 100);
+  const spec = countFilledSpecs(product);
+  const trade = countFilledTrade(product);
+  const basicDone = basics.filter(Boolean).length;
+  const specDone = Math.min(spec.filled, spec.expected);
+  const tradeDone = Math.min(trade.filled, trade.expected);
+  const done = basicDone + specDone + tradeDone;
+  const total = basics.length + spec.expected + trade.expected;
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
   let strength = "Low";
   if (percent >= 80) strength = "High";
   else if (percent >= 50) strength = "Medium";
-  return { percent, strength, done, total: checks.length };
+  return { percent, strength, done, total };
+}
+
+export function getProductDetailSections(product = {}) {
+  const specs = product.specifications || {};
+  const info = product.tradeInformation || {};
+  const shop = product.tradeShopping || {};
+  const profile = getSpecProfile(product.category?.name, product.subCategory?.name);
+  const specRows = [];
+  const seen = new Set();
+
+  const addSpec = (label, value, unit, key = "") => {
+    if (!label || !isMeaningfulValue(value, key || label)) return;
+    const id = String(label).trim().toLowerCase();
+    if (seen.has(id)) return;
+    if (key === "productType" && isAutoProductType(product, value)) return;
+    seen.add(id);
+    specRows.push({ label, value: formatDisplayValue(value, unit) });
+  };
+
+  (profile.fields || []).forEach((field) => {
+    addSpec(field.label, specs[field.key], specs[field.unitKey], field.key);
+  });
+  Object.entries(SPEC_LABELS).forEach(([key, label]) => {
+    addSpec(label, specs[key], specs[MEASURE_UNITS[key]], key);
+  });
+  (Array.isArray(specs.customSpecs) ? specs.customSpecs : []).forEach((row) => {
+    addSpec(row?.label, row?.value, "", row?.label);
+  });
+
+  const tradeRows = [];
+  const addTrade = (label, value, key) => {
+    if (!isMeaningfulValue(value, key)) return;
+    tradeRows.push({ label, value: formatDisplayValue(value) });
+  };
+  addTrade("Brand", shop.brandName, "brandName");
+  addTrade("GST", shop.gst === 0 || shop.gst ? `${shop.gst}%` : "", "gst");
+  addTrade("Selling Price Type", shop.sellingPriceType, "sellingPriceType");
+  addTrade("Selling Price", shop.fixedSellingPrice, "fixedSellingPrice");
+  addTrade("Pack Size", shop.packSize, "packSize");
+  addTrade("Min Ordered Packs", shop.minOrderedPacks, "minOrderedPacks");
+  addTrade("Stock", shop.stockQuantity ?? product.stockQuantity, "stockQuantity");
+  addTrade("Supply Ability", info.supplyAbility, "supplyAbility");
+  addTrade("Delivery Time", info.deliveryTime, "deliveryTime");
+  addTrade("FOB Port", info.fobPort, "fobPort");
+  addTrade("Sample Policy", info.samplePolicy, "samplePolicy");
+  addTrade("Sample Available", info.sampleAvailable, "sampleAvailable");
+  addTrade("Payment Terms", info.paymentTerms, "paymentTerms");
+  addTrade("Packaging Details", info.packagingDetails, "packagingDetails");
+  addTrade("Certifications", info.certifications, "certifications");
+  addTrade("Export Markets", info.mainExportMarkets, "mainExportMarkets");
+  addTrade("Domestic Market", info.mainDomesticMarket, "mainDomesticMarket");
+  addTrade("Shipping Type", shop.shippingType, "shippingType");
+  addTrade("Returnable", shop.isReturnable, "isReturnable");
+  const dim = shop.packageDimensions || {};
+  if (
+    isMeaningfulValue(dim.length, "length") ||
+    isMeaningfulValue(dim.width, "width") ||
+    isMeaningfulValue(dim.height, "height")
+  ) {
+    const parts = [dim.length, dim.width, dim.height].filter((n) => n !== null && n !== undefined && n !== "");
+    tradeRows.push({
+      label: "Package Dimensions",
+      value: `${parts.join(" × ")}${dim.unit ? ` ${dim.unit}` : ""}`,
+    });
+  }
+  return { specRows, tradeRows };
 }
 
 function yesNo(value, fallback = "") {
