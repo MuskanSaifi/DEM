@@ -116,17 +116,17 @@ export default function CategorySpecFields({
           Suggested for {categoryLabel || "your product"}. Fill only what you have.
         </p>
         {(customSpecs || []).map((row, index) => (
-          <div key={index} className="flex gap-2 mb-2">
+          <div key={index} className="flex items-center gap-2 mb-2">
             <input
               type="text"
-              className={`${inputClass} w-1/3`}
-              placeholder="Label"
+              className="min-w-0 flex-1 px-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] focus:ring-2 focus:ring-[#6D4AAE]/15 shadow-sm rounded-xl text-sm text-gray-800 placeholder:text-gray-400"
+              placeholder="Spec name"
               value={row.label}
               onChange={(e) => onCustomChange(index, "label", e.target.value)}
             />
             <input
               type="text"
-              className={`${inputClass} flex-1`}
+              className="min-w-0 flex-1 px-3 py-2.5 bg-white outline-none border border-gray-200 focus:border-[#6D4AAE] focus:ring-2 focus:ring-[#6D4AAE]/15 shadow-sm rounded-xl text-sm text-gray-800 placeholder:text-gray-400"
               placeholder="Value"
               value={row.value}
               onChange={(e) => onCustomChange(index, "value", e.target.value)}
@@ -134,7 +134,7 @@ export default function CategorySpecFields({
             <button
               type="button"
               onClick={() => onRemoveCustom(index)}
-              className="px-3 rounded-xl text-red-500 hover:bg-red-50"
+              className="shrink-0 w-10 h-10 rounded-xl text-red-500 hover:bg-red-50"
               aria-label="Remove spec"
             >
               ✕

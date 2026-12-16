@@ -685,13 +685,15 @@ const fetchData = useCallback(async () => {
   className="position-relative text-center mb-2"
   style={{ height: "170px" }}
 >
-                        <Image
-                          src={product.images?.[0]?.url || "/placeholder.png"}
-                          alt={product.name}
-                          width={180}
-                          height={180}
-                          className="rounded-md object-contain mx-auto h-100 w-100"
-                        />
+                        <Link href={`/products/${product._id}`} className="d-block h-100">
+                          <Image
+                            src={product.images?.[0]?.url || "/placeholder.png"}
+                            alt={product.name}
+                            width={180}
+                            height={180}
+                            className="rounded-md object-contain mx-auto h-100 w-100"
+                          />
+                        </Link>
                         {/* Wishlist Icon */}
                       {(user || buyer) && (
                           <button
@@ -708,9 +710,11 @@ const fetchData = useCallback(async () => {
                         )}
                       </div>
 
-                      <h2 className="mt-2 text-primary text-sm text-center">
-                        {product.name}
-                      </h2>
+                      <Link href={`/products/${product._id}`} className="text-decoration-none">
+                        <h2 className="mt-2 text-primary text-sm text-center">
+                          {product.name}
+                        </h2>
+                      </Link>
                      <p className="text-sm text-muted line-clamp-2 mb-2">
                         {product.description
                           ? product.description
@@ -823,12 +827,6 @@ const fetchData = useCallback(async () => {
                         )}
                       </div>
 
-                      <Link
-                        href={`/products/${product._id}`}
-                        className="btn btn-outline-primary btn-sm mt-2 w-100"
-                      >
-                        More details
-                      </Link>
                       <Buyfrom product={product} sellerId={product?.userId} />
                     </div>
                   </div>

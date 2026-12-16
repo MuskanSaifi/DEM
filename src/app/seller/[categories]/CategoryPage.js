@@ -767,18 +767,22 @@ useEffect(() => {
                     </button>
 
 <div className="position-relative text-center mb-2" style={{ height: "180px" }}>
-                      <Image
-                        src={product.images?.[0]?.url || "/placeholder.png"}
-                        alt={product.name}
-                        width={180}
-                        height={180}
-className="rounded-md object-contain mx-auto h-100 w-100"
-                        onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/placeholder.png"; }}
-                      />
+                      <Link href={`/products/${product._id}`} className="d-block h-100">
+                        <Image
+                          src={product.images?.[0]?.url || "/placeholder.png"}
+                          alt={product.name}
+                          width={180}
+                          height={180}
+                          className="rounded-md object-contain mx-auto h-100 w-100"
+                          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/placeholder.png"; }}
+                        />
+                      </Link>
                     </div>
-                    <h2 className="mt-2 text-primary text-sm text-center">
-                      {product.name}
-                    </h2>
+                    <Link href={`/products/${product._id}`} className="text-decoration-none">
+                      <h2 className="mt-2 text-primary text-sm text-center">
+                        {product.name}
+                      </h2>
+                    </Link>
 <p className="text-sm text-muted line-clamp-2">
                       {product.description
                         ? product.description.split(" ").slice(0, 15).join(" ") + (product.description.split(" ").length > 15 ? "..." : "") // Shorten description
@@ -870,13 +874,6 @@ className="rounded-md object-contain mx-auto h-100 w-100"
                         )}
                       </tbody>
                     </table>
-                    <Link
-                      href={`/products/${product._id}`}
-                      className="btn btn-outline-primary btn-sm mt-2 w-100"
-                    >
-                      More details
-                    </Link>
-                    {/* Assuming Buyfrom component handles product and sellerId correctly */}
                     <Buyfrom product={product} sellerId={product?.userId?._id} />
                   </div>
                 </div>

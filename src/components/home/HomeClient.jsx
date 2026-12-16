@@ -36,7 +36,7 @@ const SectionLoader = () => (
 
 export default function HomeClient() {
   return (
-    <>
+    <div className="home-shell">
       <h1 className="hidden">India’s Trusted B2B Marketplace for Manufacturers, Suppliers & Exporters</h1>
       
       {/* ✅ Above the fold - Load immediately */}
@@ -106,6 +106,6 @@ export default function HomeClient() {
           <CustomChatBot />
         </div>
       </Suspense>
-    </>
+    </div>
   );
 }

@@ -324,17 +324,19 @@ const [minMOQ, setMinMOQ] = useState("");
                     <GrcVerifiedBadge size="sm" />
                   </span>
                 )}
-                <Image
-                  src={product?.images?.[0]?.url || "/placeholder.png"}
-                  alt={product?.name || "Product"}
-                  width={180}
-                  height={180}
-                  className="img-fluid rounded"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = "/placeholder.png";
-                  }}
-                />
+                <Link href={`/products/${product._id}`} className="d-block">
+                  <Image
+                    src={product?.images?.[0]?.url || "/placeholder.png"}
+                    alt={product?.name || "Product"}
+                    width={180}
+                    height={180}
+                    className="img-fluid rounded"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = "/placeholder.png";
+                    }}
+                  />
+                </Link>
 
                 {/* Wishlist */}
                 {(user || buyer) && (
@@ -342,6 +344,7 @@ const [minMOQ, setMinMOQ] = useState("");
                     className={`position-absolute top-0 end-0 m-2 btn btn-sm ${
                       isInWishlist ? "text-danger" : "text-muted"
                     }`}
+                    style={{ zIndex: 2 }}
                     onClick={() => handleToggleWishlist(product._id)}
                     disabled={wishlistLoading}
                   >
@@ -353,9 +356,11 @@ const [minMOQ, setMinMOQ] = useState("");
               {/* CONTENT */}
               <div className="card-body d-flex flex-column">
 
-                <h6 className="fw-bold text-primary mb-1 text-truncate">
-                  {product.name}
-                </h6>
+                <Link href={`/products/${product._id}`} className="text-decoration-none">
+                  <h6 className="fw-bold text-primary mb-1 text-truncate">
+                    {product.name}
+                  </h6>
+                </Link>
 
                 <p className="small mb-1">
                   <strong>₹{product.price}</strong>{" "}
@@ -391,14 +396,7 @@ const [minMOQ, setMinMOQ] = useState("");
                 )}
 
                 {/* ACTIONS */}
-                <div className=" gap-2 mt-3">
-                  <Link
-                    href={`/products/${product._id}`}
-                    className="btn   w-100 btn-outline-primary btn-sm mb-2"
-                  >
-                    Details
-                  </Link>
-
+                <div className="gap-2 mt-3">
                   <Buyfrom
                     product={product}
                     sellerId={product?.userId}

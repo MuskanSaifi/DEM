@@ -1,0 +1,347 @@
+/* Dial Export Mart — modern public UI overlay.
+   Revert: remove this import from layout.js and the ui-modern class in LayoutWrapper.js */
+
+body.ui-modern {
+  --dem-purple: #5b3aa0;
+  --dem-purple-2: #6d4aae;
+  --dem-ink: #161221;
+  --dem-muted: #5c5668;
+  --dem-line: rgba(91, 58, 160, 0.12);
+  --dem-bg: #f6f4fb;
+  --dem-card: #ffffff;
+  --dem-shadow: 0 10px 30px rgba(42, 26, 74, 0.08);
+  --dem-radius: 16px;
+  font-family: var(--font-geist-sans), "Segoe UI", system-ui, sans-serif;
+  background: var(--dem-bg);
+  color: var(--dem-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.ui-modern a {
+  text-decoration: none !important;
+}
+
+body.ui-modern ::selection {
+  background: rgba(109, 74, 174, 0.18);
+  color: var(--dem-ink);
+}
+
+body.ui-modern ::-webkit-scrollbar-thumb {
+  background: #b8a8d8;
+}
+
+/* Header */
+body.ui-modern .Main-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 1px 0 var(--dem-line);
+  border-bottom: none;
+}
+
+body.ui-modern .top-bar {
+  background: linear-gradient(90deg, #4b2e8a 0%, #6d4aae 50%, #8a63c8 100%) !important;
+  letter-spacing: 0.02em;
+}
+
+body.ui-modern .Main-header .container-fluid.py-3 {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+
+body.ui-modern .product-search {
+  box-shadow: 0 0 0 1px var(--dem-line), 0 8px 24px rgba(91, 58, 160, 0.06);
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(120deg, #6d4aae, #c49ed5, #eec588) border-box;
+  font-size: 0.95rem;
+  padding: 10px 14px;
+}
+
+body.ui-modern .product-search:focus {
+  box-shadow: 0 0 0 4px rgba(109, 74, 174, 0.14);
+}
+
+body.ui-modern .city-search {
+  border: 1px solid var(--dem-line) !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  font-weight: 500;
+}
+
+body.ui-modern .registered-users-box {
+  width: 138px;
+  border: 1px solid var(--dem-line);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f4efff 0%, #fff 55%);
+  padding: 6px;
+}
+
+body.ui-modern .registered-users-box div {
+  background: transparent;
+  color: var(--dem-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body.ui-modern .registered-users-box p {
+  color: var(--dem-purple);
+  font-size: 15px;
+}
+
+body.ui-modern .dropdown2 .dropdown-toggle {
+  background: #fff;
+  border: 1px solid var(--dem-line);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-weight: 600;
+  color: var(--dem-ink);
+}
+
+body.ui-modern .dropdown-menu {
+  border: 1px solid var(--dem-line);
+  border-radius: 14px;
+  box-shadow: var(--dem-shadow);
+  padding: 8px;
+}
+
+body.ui-modern .dropdown-item {
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+body.ui-modern .dropdown-item:hover {
+  background: #f4efff;
+  color: var(--dem-purple);
+}
+
+/* Buy / Sell header buttons */
+body.ui-modern .Main-header button.group {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  font-weight: 650;
+}
+
+/* Category sidebar + banner */
+body.ui-modern .home-sidebar-col {
+  position: relative;
+  z-index: 30;
+}
+
+body.ui-modern .home-banner-col {
+  position: relative;
+  z-index: 1;
+}
+
+body.ui-modern .menu {
+  border-radius: 16px;
+  overflow: visible;
+  box-shadow: var(--dem-shadow);
+  border: 1px solid var(--dem-line);
+  position: relative;
+  z-index: 30;
+  background: #fff;
+}
+
+body.ui-modern .category {
+  background: linear-gradient(90deg, #5b3aa0, #6d4aae);
+  color: #fff !important;
+  border: none;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  padding: 12px 14px;
+}
+
+body.ui-modern .top-cat-list {
+  border: none !important;
+  background: #fff;
+}
+
+body.ui-modern .mega-menu {
+  border-radius: 16px;
+  border: 1px solid var(--dem-line);
+  box-shadow: var(--dem-shadow);
+  background: #fff !important;
+  z-index: 80;
+}
+
+body.ui-modern .carousel .slide {
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+body.ui-modern .carousel .thumb.selected {
+  border-color: var(--dem-purple-2) !important;
+}
+
+body.ui-modern .banner-container img,
+body.ui-modern .banner-container {
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+body.ui-modern .banner-container {
+  padding: 8px 16px 4px;
+}
+
+/* Home sections */
+body.ui-modern .home-shell h2,
+body.ui-modern .title {
+  letter-spacing: -0.02em;
+  color: var(--dem-ink);
+}
+
+body.ui-modern .title span {
+  color: var(--dem-purple-2);
+}
+
+body.ui-modern .bg-gray-100 {
+  background: #efeaf8 !important;
+  border-radius: 20px;
+}
+
+body.ui-modern .city-scroll a,
+body.ui-modern .country-scroll a {
+  border: 1px solid var(--dem-line);
+  border-radius: 16px;
+  box-shadow: none !important;
+  background: #fff;
+}
+
+body.ui-modern .city-scroll a:hover,
+body.ui-modern .country-scroll a:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--dem-shadow) !important;
+  border-color: rgba(109, 74, 174, 0.35);
+}
+
+/* Category product cards */
+body.ui-modern .home-shell .rounded-2xl,
+body.ui-modern .home-shell .rounded-xl {
+  border-color: var(--dem-line);
+}
+
+body.ui-modern .category-block {
+  border: 1px solid var(--dem-line);
+  box-shadow: var(--dem-shadow);
+  border-radius: 20px;
+  background: #fff;
+}
+
+body.ui-modern .gradient-btn {
+  background: linear-gradient(90deg, #5b3aa0, #8a63c8);
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(91, 58, 160, 0.22);
+  font-weight: 650;
+}
+
+body.ui-modern .gradient-btn:hover {
+  color: #fff;
+  opacity: 0.94;
+}
+
+body.ui-modern .global-btn,
+body.ui-modern .bg-purple,
+body.ui-modern .sign-up-btn,
+body.ui-modern .bot-to-top {
+  background-color: var(--dem-purple-2) !important;
+}
+
+body.ui-modern .text-web,
+body.ui-modern .text-purple {
+  color: var(--dem-purple-2);
+}
+
+/* Cards / forms on public pages */
+body.ui-modern .modal-content {
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 30px 80px rgba(22, 18, 33, 0.28);
+}
+
+body.ui-modern .form-control {
+  border-radius: 12px;
+  border-color: #e4deef;
+  padding: 10px 12px;
+}
+
+body.ui-modern .form-control:focus {
+  border-color: var(--dem-purple-2);
+  box-shadow: 0 0 0 4px rgba(109, 74, 174, 0.12);
+}
+
+body.ui-modern .btn-success,
+body.ui-modern .btn-primary {
+  background: var(--dem-purple-2);
+  border-color: var(--dem-purple-2);
+  border-radius: 12px;
+  font-weight: 650;
+}
+
+body.ui-modern .btn-success:hover,
+body.ui-modern .btn-primary:hover {
+  background: #4b2e8a;
+  border-color: #4b2e8a;
+}
+
+/* Footer */
+body.ui-modern footer,
+body.ui-modern .footer {
+  background: linear-gradient(180deg, #1b1428 0%, #120e1b 100%) !important;
+  color: #d8d2e4;
+}
+
+body.ui-modern footer .text-white,
+body.ui-modern .footer .text-white {
+  letter-spacing: -0.01em;
+}
+
+body.ui-modern footer input[type="email"] {
+  background: #2a2238;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+}
+
+body.ui-modern footer button[type="submit"] {
+  background: var(--dem-purple-2) !important;
+  border-radius: 12px;
+}
+
+body.ui-modern footer .text-red-400 {
+  color: #c4b5e0 !important;
+}
+
+/* Pricing */
+body.ui-modern .pricing-card {
+  border-radius: 22px;
+  box-shadow: var(--dem-shadow);
+  border: 1px solid var(--dem-line);
+}
+
+body.ui-modern .pricing-card:hover {
+  border-color: var(--dem-purple-2);
+}
+
+/* Don't restyle dense admin tables inside sales/admin dashboards */
+body.ui-modern:has([class*="sales-"]) .Main-header {
+  position: relative;
+}
+
+@media (max-width: 768px) {
+  body.ui-modern .Main-header {
+    min-height: unset;
+  }
+  body.ui-modern .product-search {
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+}

@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import toast from "react-hot-toast";
-import { Tab, Nav } from "react-bootstrap";
+import { Tab } from "react-bootstrap";
 import { Country, State, City } from 'country-state-city';
 import { useRouter, useSearchParams } from "next/navigation";
 import { IndianLocation } from "./Indianlocation";
@@ -646,28 +646,24 @@ const handleSubmit = async (e) => {
               </p>
             </div>
             <Tab.Container activeKey={activeTab} onSelect={(k) => k && setActiveTab(k)}>
-                <Nav className="flex gap-2 mb-5 overflow-x-auto pb-1 border-0">
+                <div className="flex flex-wrap gap-2 mb-5">
                     {STEPS.map((step) => {
                       const active = activeTab === step.key;
                       return (
-                        <Nav.Item key={step.key}>
-                          <Nav.Link
-                            eventKey={step.key}
-                            className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold no-underline border ${
-                              active
-                                ? "bg-[#6D4AAE] text-white border-[#6D4AAE]"
-                                : "bg-white text-gray-600 border-gray-200 hover:border-[#6D4AAE]"
-                            }`}
-                          >
-                            <span className={`w-6 h-6 rounded-full text-xs flex items-center justify-center ${
-                              active ? "bg-white text-[#6D4AAE]" : "bg-gray-100 text-gray-500"
-                            }`}>{step.n}</span>
-                            {step.label}
-                          </Nav.Link>
-                        </Nav.Item>
+                        <button
+                          type="button"
+                          key={step.key}
+                          onClick={() => setActiveTab(step.key)}
+                          className={`product-step-tab inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold border ${
+                            active ? "product-step-tab--active" : "product-step-tab--idle"
+                          }`}
+                        >
+                          <span className="product-step-num">{step.n}</span>
+                          <span className="product-step-label">{step.label}</span>
+                        </button>
                       );
                     })}
-                </Nav>
+                </div>
 
                 <Tab.Content>
                     {/* Basic Details */}

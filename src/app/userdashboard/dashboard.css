@@ -113,6 +113,40 @@
     color: #fff;
     font-size: 0.9rem;
   }
+
+  .product-step-tab {
+    background: #fff !important;
+    color: #1f2937 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+  }
+  .product-step-tab .product-step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    background: #f3f4f6 !important;
+    color: #4b5563 !important;
+  }
+  .product-step-tab .product-step-label {
+    color: #1f2937 !important;
+  }
+  .product-step-tab--active {
+    background: #6d4aae !important;
+    border-color: #6d4aae !important;
+    color: #fff !important;
+  }
+  .product-step-tab--active .product-step-num {
+    background: #fff !important;
+    color: #6d4aae !important;
+  }
+  .product-step-tab--active .product-step-label {
+    color: #fff !important;
+  }
   
   
   .res-color{

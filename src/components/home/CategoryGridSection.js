@@ -15,7 +15,7 @@ const CategoryGridSection = ({ categories }) => {
   return (
     <div className="bg-white py-6 px-3 sm:px-6 lg:px-10 space-y-10">
       {categories.slice(0, 5).map((category) => (
-        <div key={category._id} className="bg-white rounded-2xl p-2 sm:p-5">
+        <div key={category._id} className="category-block bg-white rounded-2xl p-2 sm:p-5">
 
           {/* Header */}
           <div className="flex justify-between items-center border-b pb-3 mb-4">

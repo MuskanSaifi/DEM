@@ -261,7 +261,7 @@ const itemRefs = useRef([]);
 
   return (
     <>
-      <header className="bg-light shadow-sm Main-header">
+      <header className="bg-light shadow-sm Main-header site-header">
         <div className="container-fluid p-2 text-center top-bar text-dark">
           <p className="mb-0 text-light text-sm marq">
             We connect you with verified export buyers within 24 hours.

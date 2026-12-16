@@ -7,6 +7,7 @@ import "./globals.css";
 import "bootstrap/dist/css/bootstrap.min.css";   // ✅ move here
 import "../components/styles/header.css";
 import "../components/styles/footer.css";
+import "./theme-modern.css";
 import AppInitializer from "./store/AppInitializer";
 
 // Organization & WebSite schemas moved to homepage + about-us only (see lib/schemas.js)
@@ -70,7 +71,7 @@ export default function RootLayout({ children }) {
         <meta name="google-site-verification" content="R9WyXTgozYVTSKMCjWbQZkact5ZWyCqa9sMQGmKhwnY" />
         <meta name="p:domain_verify" content="d98356c446071847eac6ef2c6611c6cf"/>
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased ui-modern`}>
         <Script
           async
           src="https://www.googletagmanager.com/gtag/js?id=G-RMD1BWW0YY"

@@ -97,11 +97,11 @@ useEffect(() => {
       <section>
         <div className="container-fluid mt-4">
           <div className="row">
-            <div className="col-md-2">
+            <div className="col-md-2 home-sidebar-col">
               <SidebarMenu />
             </div>
 
-            <div className="col-md-10">
+            <div className="col-md-10 home-banner-col">
               <Carousel
                 autoPlay
                 infiniteLoop
